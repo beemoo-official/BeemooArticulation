@@ -37,7 +37,16 @@ final class BackgroundMusicPlayer {
         self.volume = volume
     }
 
+    private static let enabledKey = "beemoo.musicEnabled"
+
+    /// The Settings switch for game music. Saved, so the choice sticks between launches; on by default.
+    static var isEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
+    }
+
     func start(_ path: String, apiClient: APIClient) {
+        guard Self.isEnabled else { return }
         wantsToPlay = true
         observeInterruptions()
         Task { @MainActor in

@@ -89,6 +89,14 @@
           "startingColumn": 20,
           "startingLine": 91
         }
+      },
+      {
+        "comment": "",
+        "key": "Background music",
+        "location": {
+          "startingColumn": 20,
+          "startingLine": 99
+        }
       }
     ]
   },

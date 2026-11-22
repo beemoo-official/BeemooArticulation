@@ -337,7 +337,7 @@ private struct StarRow: View {
 }
 
 /// Soft glow ring that keeps growing out from the stop to play next
-private struct PulseRing: View {
+struct PulseRing: View {
     let color: Color
     let size: CGFloat
     @State private var grow = false

@@ -13,6 +13,11 @@ final class RunnerSettings {
     /// Whether narration is enabled. Off still shows text and logs trials.
     var narrationEnabled: Bool = true
 
+    /// Whether the games play their background music.
+    var musicEnabled: Bool = BackgroundMusicPlayer.isEnabled {
+        didSet { BackgroundMusicPlayer.isEnabled = musicEnabled }
+    }
+
     /// How the child's production is scored.
     var scoringMode: ScoringMode = .adultScored
 

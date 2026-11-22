@@ -66,7 +66,11 @@ struct SoundPickerView: View {
 
     private func open(_ sound: SpeechSound) {
         if sound.isLive {
-            if sound.id == "s" { path.append(Route.sPracticeHome) }
+            switch sound.id {
+            case "s": path.append(Route.sPracticeHome)
+            case "r": path.append(Route.rPracticeHome)
+            default: break
+            }
             return
         }
         withAnimation(.default) { wiggling = sound.id }

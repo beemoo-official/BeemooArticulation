@@ -92,6 +92,14 @@ struct SettingsView: View {
                 .font(.nunito(12, weight: .bold))
                 .foregroundStyle(Color.bmNavy)
                 .tint(Color.bmBlue)
+
+            Divider()
+                .padding(.vertical, 10)
+
+            Toggle("Background music", isOn: $s.musicEnabled)
+                .font(.nunito(12, weight: .bold))
+                .foregroundStyle(Color.bmNavy)
+                .tint(Color.bmBlue)
         }
     }
 

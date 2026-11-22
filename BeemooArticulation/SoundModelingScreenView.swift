@@ -21,6 +21,7 @@ struct SoundModelingScreenView: View {
     @State private var narrationTrack: any NarrationTrack = SystemNarrationTrack()
     @State private var popPlayer = RemoteAudioPlayer()
     @State private var showActionButton = false
+    @State private var phonemeDetector = PhonemeDetector()
 
     private let maxInteractions = 4
 
@@ -81,7 +82,10 @@ struct SoundModelingScreenView: View {
                 }
             }
         }
-        .onDisappear { narrationTrack.stop() }
+        .onDisappear {
+            narrationTrack.stop()
+            phonemeDetector.stop()
+        }
     }
 
     // MARK: - BEEMOO mascot
@@ -138,10 +142,18 @@ struct SoundModelingScreenView: View {
         Task {
             try? await Task.sleep(for: .milliseconds(600))
             startGameNarration()
+            // Start phoneme listening
+            try? await Task.sleep(for: .milliseconds(500))
+            if screen.variant == 0, let spotMap = screen.spotMap {
+                startPhonemeListening(spotMap: spotMap)
+            } else if screen.variant == 1 {
+                startContinuousPhonemeListening()
+            }
         }
     }
 
     private func transitionToCelebration() {
+        phonemeDetector.stop()
         withAnimation(.spring(duration: 0.5, bounce: 0.2)) {
             phase = .celebration
             bubbleVM = nil
@@ -165,22 +177,31 @@ struct SoundModelingScreenView: View {
                     spotMap: spotMap,
                     completedSpots: $completedSpots,
                     onSpotTapped: {
+                        // Spots are filled by phoneme detection, not by tapping
+                    }
+                )
+                .onAppear {
+                    if phase == .game {
+                        startPhonemeListening(spotMap: spotMap)
+                    }
+                }
+            }
+        case 1:
+            if let dragConfig = screen.dragToGoal {
+                VoiceDrivenSnakeView(
+                    config: dragConfig,
+                    screenSize: size,
+                    isPhonemeActive: phonemeDetector.isPhonemeActive,
+                    onSnakeInPit: {
                         popPlayer.play("sfx/popEffect.mp3", from: apiClient)
                         handleInteraction()
                     }
                 )
-            }
-        case 1:
-            if let dragConfig = screen.dragToGoal {
-                DragToGoalView(
-                    config: dragConfig,
-                    screenSize: size,
-                    onItemDropped: { _ in
-                        popPlayer.play("sfx/popEffect.mp3", from: apiClient)
-                        handleInteraction()
-                    },
-                    showDebug: false
-                )
+                .onAppear {
+                    if phase == .game {
+                        startContinuousPhonemeListening()
+                    }
+                }
             }
         default:
             EggHatchGame(size: size, onCrack: {
@@ -189,6 +210,46 @@ struct SoundModelingScreenView: View {
                 popPlayer.play("sfx/eggCrack.mp3", from: apiClient)
                 handleInteraction()
             })
+        }
+    }
+
+    // MARK: - Phoneme detection for spot-tap variant
+
+    /// Continuous listening for the snake pit variant — reports active/inactive state
+    private func startContinuousPhonemeListening() {
+        let targetIPA = PhonemeDetector.soundToPhoneme["s"] ?? "s"
+        phonemeDetector.startContinuousListening(for: targetIPA) { _ in
+            // isPhonemeActive is updated automatically on the detector
+        }
+    }
+
+    /// Start listening for the "s" phoneme. Each detection fills the next unfilled spot.
+    private func startPhonemeListening(spotMap: SpotMap) {
+        let targetIPA = PhonemeDetector.soundToPhoneme["s"] ?? "s"
+        listenForNextSpot(spotMap: spotMap, targetIPA: targetIPA)
+    }
+
+    private func listenForNextSpot(spotMap: SpotMap, targetIPA: String) {
+        // Find the next unfilled spot
+        guard let nextSpot = spotMap.spots.first(where: { !completedSpots.contains($0.id) }) else {
+            return  // All spots filled
+        }
+
+        phonemeDetector.startListening(for: targetIPA) { [self] in
+            // Fill this spot
+            withAnimation(.spring(duration: 0.35, bounce: 0.4)) {
+                completedSpots.insert(nextSpot.id)
+            }
+            popPlayer.play("sfx/popEffect.mp3", from: apiClient)
+            handleInteraction()
+
+            // Listen for the next spot after a short pause
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                if completedSpots.count < spotMap.spots.count {
+                    listenForNextSpot(spotMap: spotMap, targetIPA: targetIPA)
+                }
+            }
         }
     }
 

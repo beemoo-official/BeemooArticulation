@@ -43,6 +43,11 @@ struct ContentView: View {
                             homePath.removeLast()
                         }
                         .toolbar(.hidden)
+                    case .rPracticeHome:
+                        PirateMapView {
+                            homePath.removeLast()
+                        }
+                        .toolbar(.hidden)
                     default:
                         Text("Coming soon")
                     }
