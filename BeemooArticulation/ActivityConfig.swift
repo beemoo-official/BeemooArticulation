@@ -52,6 +52,7 @@ struct ScreenConfig: Codable, Sendable, Identifiable {
     let dragToGoal: DragToGoalConfig?
     let monkeyClimb: MonkeyClimbConfig?
     let riverHop: RiverHopConfig?
+    let treasureCoins: TreasureCoinsConfig?
 
     // soundDiscrimination (Level 2)
     let targetAsset: String?
@@ -89,6 +90,7 @@ enum ScreenType: String, Codable, Sendable {
     case flashcard
     case monkeyClimb
     case riverHop
+    case treasureCoins
 }
 
 // MARK: - Choice config

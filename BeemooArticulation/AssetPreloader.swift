@@ -110,6 +110,12 @@ final class AssetPreloader {
             paths.append(river.jumpAsset)
             paths.append(river.stoneAsset)
         }
+        if let treasure = screen.treasureCoins {
+            paths.append(treasure.backgroundAsset)
+            paths.append(treasure.chestAsset)
+            paths.append(treasure.slotAsset)
+            paths.append(contentsOf: treasure.coins.map(\.asset))
+        }
 
         return paths
     }

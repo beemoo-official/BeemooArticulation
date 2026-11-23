@@ -264,7 +264,7 @@ final class PhonemeDetector {
         let topStr = sorted.map { "\($0.key):\($0.value)" }.joined(separator: " ")
         print("📊 PhonemeDetector: target '\(targetPhoneme)' = \(detectionCount)/\(nonPadFrames) non-pad (\(String(format: "%.0f", ratio * 100))%) | top: \(topStr)")
 
-        let isActive = ratio > 0.15 && detectionCount >= 2
+        let isActive = ratio > 0.15 && detectionCount >= 1
 
         if continuousMode {
             // Update continuous state
@@ -321,7 +321,7 @@ final class PhonemeDetector {
     /// Some phonemes have long/geminate variants (e.g. "s" and "s.") that should both count.
     static let soundToPhonemes: [String: [String]] = [
         "s": ["s", "s.", "s:"],
-        "r": ["ɹ", "ɹ.", "ɹ:", "ɻ", "r", "r."],
+        "r": ["ɹ", "ɹ.", "ɹ:", "ɻ", "r", "r.", "ɚ", "ɚ.", "ɜː", "ɝ", "ɝ.", "ɜ", "ɜ.", "ɑːɹ", "ɑɹ", "ɔːɹ", "ɛɹ", "ɪɹ", "aɹ", "oɹ", "ʉ", "øː", "ø", "y"],
         "l": ["l", "l.", "l:"],
         "sh": ["ʃ", "ʃ.", "ʃ:"],
         "ch": ["tʃ", "tʃ."],

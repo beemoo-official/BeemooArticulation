@@ -1,0 +1,38 @@
+{
+  "activityId": "r-sound-level-1",
+  "version": 1,
+  "title": "Make the R Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": ["R"],
+  "screens": [
+    {
+      "n": 1,
+      "type": "treasureCoins",
+      "concept": "R",
+      "text": "Make a growling *R* sound to reveal a coin!",
+      "treasureCoins": {
+        "backgroundAsset": "r-sound/treasure/beach_background.png",
+        "chestAsset": "r-sound/treasure/treasure_chest.png",
+        "slotAsset": "r-sound/treasure/coin_slot.png",
+        "chestImageWidth": 1402,
+        "chestImageHeight": 1122,
+        "coins": [
+          {"id": "coin_1", "asset": "r-sound/treasure/coin_ship.png",    "x": 0.2384, "y": 0.3585, "diameter": 0.1441},
+          {"id": "coin_2", "asset": "r-sound/treasure/coin_anchor.png",  "x": 0.4099, "y": 0.3585, "diameter": 0.1441},
+          {"id": "coin_3", "asset": "r-sound/treasure/coin_chest.png",   "x": 0.5815, "y": 0.3585, "diameter": 0.1441},
+          {"id": "coin_4", "asset": "r-sound/treasure/coin_palm.png",    "x": 0.7530, "y": 0.3585, "diameter": 0.1441},
+          {"id": "coin_5", "asset": "r-sound/treasure/coin_parrot.png",  "x": 0.2384, "y": 0.5925, "diameter": 0.1441},
+          {"id": "coin_6", "asset": "r-sound/treasure/coin_wheel.png",   "x": 0.4099, "y": 0.5925, "diameter": 0.1441},
+          {"id": "coin_7", "asset": "r-sound/treasure/coin_compass.png", "x": 0.5815, "y": 0.5925, "diameter": 0.1441},
+          {"id": "coin_8", "asset": "r-sound/treasure/coin_skull.png",   "x": 0.7530, "y": 0.5925, "diameter": 0.1441}
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

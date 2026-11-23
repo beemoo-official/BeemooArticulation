@@ -13,6 +13,12 @@
 	</dict>
 	<key>UIRequiresFullScreen</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>BEEMOO connects to the game server on your WiFi network to load pictures and sounds.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_http._tcp</string>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Baloo2-VariableFont_wght.ttf</string>

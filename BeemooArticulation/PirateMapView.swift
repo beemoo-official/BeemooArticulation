@@ -197,11 +197,23 @@ struct PirateMapView: View {
         .buttonStyle(.chunky(Color(hex: "E9503F"), side: Color(hex: "A8302A"), radius: 40, depth: 8, rim: 4))
     }
 
-    // MARK: - Launch (placeholder - no R configs yet)
+    // MARK: - Launch
 
     private func launchLevel(_ level: Int) {
-        // TODO: wire up r-sound-level-N configs once they exist
-        print("🏴‍☠️ Launch R sound level \(level)")
+        let activityId = "r-sound-level-\(level)"
+        guard let _ = Bundle.main.url(forResource: activityId, withExtension: "json") else {
+            print("🏴‍☠️ R sound level \(level) not built yet")
+            return
+        }
+        let config = SeedData.loadActivityConfig(activityId)
+        let runner = ActivityRunnerView(config: config) {
+            LandscapePresenter.dismiss()
+        }
+        .environment(apiClient)
+        .environment(trialLogger)
+        .environment(runnerSettings)
+        .environment(progressStore)
+        LandscapePresenter.present(runner)
     }
 }
 

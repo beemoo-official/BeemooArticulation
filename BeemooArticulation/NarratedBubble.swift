@@ -138,10 +138,12 @@ struct NarratedBubble: View {
     let contentWidth: CGFloat
     /// Center the bubble in `contentWidth` instead of pinning it to the leading edge.
     var centered = false
+    /// Text size. 22pt suits iPhones; games can pass a larger size on iPads.
+    var fontSize: CGFloat = 22
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let bubbleFont: Font = .baloo2(22)
+    private var bubbleFont: Font { .baloo2(fontSize) }
 
     var body: some View {
         HStack {
