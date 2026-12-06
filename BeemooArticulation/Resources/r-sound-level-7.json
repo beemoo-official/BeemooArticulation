@@ -1,0 +1,128 @@
+{
+  "activityId": "r-sound-level-7",
+  "version": 1,
+  "title": "Final R Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "R",
+      "stimuli": [
+        {
+          "stimulusId": "R-FIN-01",
+          "targetWord": "hear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_01_I_Hear_A_Bell.png",
+          "sentenceText": "I *hear* a bell.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_01_I_Hear_A_Bell.png",
+          "audioText": "I hear a bell."
+        },
+        {
+          "stimulusId": "R-FIN-02",
+          "targetWord": "ear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_02_My_Ear_Is_Itchy.png",
+          "sentenceText": "My *ear* is itchy.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_02_My_Ear_Is_Itchy.png",
+          "audioText": "My ear is itchy."
+        },
+        {
+          "stimulusId": "R-FIN-03",
+          "targetWord": "car",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Car.png",
+          "sentenceText": "I play with my *car*.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_03_I_Play_With_My_Car.png",
+          "audioText": "I play with my car."
+        },
+        {
+          "stimulusId": "R-FIN-04",
+          "targetWord": "bear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Bear.png",
+          "sentenceText": "The *bear* is sleeping.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_04_The_Bear_Is_Sleeping.png",
+          "audioText": "The bear is sleeping."
+        },
+        {
+          "stimulusId": "R-FIN-05",
+          "targetWord": "hair",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Hair.png",
+          "sentenceText": "She has long *hair*.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_05_She_Has_Long_Hair.png",
+          "audioText": "She has long hair."
+        },
+        {
+          "stimulusId": "R-FIN-06",
+          "targetWord": "chair",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Chair.png",
+          "sentenceText": "The *chair* is pink.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_06_The_Chair_Is_Pink.png",
+          "audioText": "The chair is pink."
+        },
+        {
+          "stimulusId": "R-FIN-07",
+          "targetWord": "pear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Pear.png",
+          "sentenceText": "I eat a *pear*.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_07_I_Eat_A_Pear.png",
+          "audioText": "I eat a pear."
+        },
+        {
+          "stimulusId": "R-FIN-08",
+          "targetWord": "jar",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Jar.png",
+          "sentenceText": "The *jar* has candy.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_08_The_Jar_Has_Candy.png",
+          "audioText": "The jar has candy."
+        },
+        {
+          "stimulusId": "R-FIN-09",
+          "targetWord": "star",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Star.png",
+          "sentenceText": "I see a *star*.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_09_I_See_A_Star.png",
+          "audioText": "I see a star."
+        },
+        {
+          "stimulusId": "R-FIN-10",
+          "targetWord": "deer",
+          "targetPosition": "final",
+          "wordImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_10_The_Deer_Is_Eating.png",
+          "sentenceText": "The *deer* is eating.",
+          "sentenceImage": "r-sound/sentences/final/BEEMOO_Final_R_Sentence_10_The_Deer_Is_Eating.png",
+          "audioText": "The deer is eating."
+        }
+      ],
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      }
+    }
+  ]
+}

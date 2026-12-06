@@ -53,6 +53,13 @@ struct ScreenConfig: Codable, Sendable, Identifiable {
     let monkeyClimb: MonkeyClimbConfig?
     let riverHop: RiverHopConfig?
     let treasureCoins: TreasureCoinsConfig?
+    let cannonFire: CannonFireConfig?
+    let dressPirate: DressPirateConfig?
+
+    /// Optional scene background for games that support it (e.g. the R sentence levels use the beach).
+    /// Without it each game keeps its own default background.
+    let backgroundAsset: String?
+    let backgroundMotion: BeachMotionConfig?
 
     // soundDiscrimination (Level 2)
     let targetAsset: String?
@@ -91,6 +98,8 @@ enum ScreenType: String, Codable, Sendable {
     case monkeyClimb
     case riverHop
     case treasureCoins
+    case cannonFire
+    case dressPirate
 }
 
 // MARK: - Choice config

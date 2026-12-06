@@ -14,7 +14,7 @@ struct PirateMapView: View {
         PirateStop(level: 1, name: "Make the R Sound"),
         PirateStop(level: 2, name: "Hear the R Sound"),
         PirateStop(level: 3, name: "Beginning R Words"),
-        PirateStop(level: 4, name: "Final R Words"),
+        PirateStop(level: 4, name: "Dress the Pirate"),
         PirateStop(level: 5, name: "Middle R Words"),
         PirateStop(level: 6, name: "Beginning R Sentences"),
         PirateStop(level: 7, name: "Final R Sentences"),

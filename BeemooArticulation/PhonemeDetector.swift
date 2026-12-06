@@ -156,6 +156,7 @@ final class PhonemeDetector {
     }
 
     func stop() {
+        inferenceToken += 1
         checkTimer?.invalidate()
         checkTimer = nil
         if let engine {
@@ -173,62 +174,118 @@ final class PhonemeDetector {
 
     // MARK: - Inference
 
-    private func runInference() {
-        guard let model, !detected else { return }
+    /// True while a model run is in progress; a new run is never started on top of one.
+    private var inferenceInFlight = false
+    /// Bumped by stop(), so a result that arrives after stopping is ignored.
+    private var inferenceToken = 0
 
-        // Only use the last 2 seconds of audio — this is what the child just said,
-        // not accumulated background noise from minutes ago
-        let recentSamples = Int(sampleRate * 2.0)
-        var input = Array(audioBuffer.suffix(recentSamples))
+    /// Everything a background model run needs, copied so it never touches this object's state.
+    nonisolated private struct InferenceJob: Sendable {
+        let samples: [Float]
+        let inputLength: Int
+        let sampleRate: Double
+        let vocabSize: Int
+        let padIdx: Int
+        let targetIndices: Set<Int>
+        let vocab: [Int: String]
+    }
+
+    nonisolated private struct InferenceResult: Sendable {
+        let detectionCount: Int
+        let nonPadFrames: Int
+        let topSummary: String
+    }
+
+    /// Runs on the main actor every 0.25 s, but only gathers the audio; the heavy model run happens
+    /// off the main thread so animations keep drawing smoothly while the mic is listening.
+    private func runInference() {
+        guard let model, !detected, !inferenceInFlight else { return }
+
+        // Use the last 1.5 seconds — enough context for the model to classify,
+        // but short enough to be responsive to what the child just said
+        let recent = Array(audioBuffer.suffix(Int(sampleRate * 1.5)))
+        guard !recent.isEmpty else { return }
 
         // Check if there's enough energy to bother (skip pure silence)
-        let rms = vDSP.rootMeanSquare(input)
-        if rms < 0.005 {
+        let rms = vDSP.rootMeanSquare(recent)
+        if rms < 0.0005 {
             print("⏳ PhonemeDetector: too quiet (rms \(String(format: "%.4f", rms))), skipping")
             return
         }
 
+        guard vocab.values.contains(targetPhoneme) else {
+            print("❌ PhonemeDetector: phoneme '\(targetPhoneme)' not in vocab")
+            return
+        }
+
+        let job = InferenceJob(
+            samples: recent,
+            inputLength: inputLength,
+            sampleRate: sampleRate,
+            vocabSize: vocabSize,
+            padIdx: vocab.first(where: { $0.value == "<pad>" })?.key ?? -1,
+            targetIndices: targetIndices,
+            vocab: vocab
+        )
+        inferenceInFlight = true
+        let token = inferenceToken
+        nonisolated(unsafe) let backgroundModel = model
+
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let result = PhonemeDetector.analyze(model: backgroundModel, job: job)
+            await MainActor.run {
+                guard let self else { return }
+                self.inferenceInFlight = false
+                guard token == self.inferenceToken, self.isListening, !self.detected, let result else { return }
+                self.apply(result)
+            }
+        }
+    }
+
+    /// The model run itself. Never runs on the main thread.
+    nonisolated private static func analyze(model: MLModel, job: InferenceJob) -> InferenceResult? {
+        var input = job.samples
         let mean = vDSP.mean(input)
         vDSP.add(-mean, input, result: &input)
         var std = vDSP.rootMeanSquare(input)
         if std < 1e-6 { std = 1 }
         vDSP.divide(input, std, result: &input)
 
-        // Zero-pad to 10 seconds
-        if input.count < inputLength {
-            input.append(contentsOf: [Float](repeating: 0, count: inputLength - input.count))
+        // Zero-pad to the model's fixed 10-second input
+        if input.count < job.inputLength {
+            input.append(contentsOf: [Float](repeating: 0, count: job.inputLength - input.count))
         }
 
-        guard let mlArray = try? MLMultiArray(shape: [1, NSNumber(value: inputLength)], dataType: .float32) else {
+        guard let mlArray = try? MLMultiArray(shape: [1, NSNumber(value: job.inputLength)], dataType: .float32) else {
             print("❌ PhonemeDetector: failed to create MLMultiArray")
-            return
+            return nil
         }
-        for i in 0..<inputLength {
-            mlArray[i] = NSNumber(value: input[i])
+        // One bulk copy instead of 160,000 individual NSNumber writes
+        input.withUnsafeBufferPointer { src in
+            mlArray.dataPointer.assumingMemoryBound(to: Float.self)
+                .update(from: src.baseAddress!, count: job.inputLength)
         }
 
-        guard let prediction = try? model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["audio": mlArray])) else {
+        guard let features = try? MLDictionaryFeatureProvider(dictionary: ["audio": mlArray]),
+              let prediction = try? model.prediction(from: features) else {
             print("❌ PhonemeDetector: model prediction failed")
-            return
+            return nil
         }
-
         guard let logits = prediction.featureValue(for: "logp")?.multiArrayValue else {
             print("❌ PhonemeDetector: no 'logp' output from model")
-            return
-        }
-
-        guard let targetIdx = vocab.first(where: { $0.value == targetPhoneme })?.key else {
-            print("❌ PhonemeDetector: phoneme '\(targetPhoneme)' not in vocab")
-            return
+            return nil
         }
 
         let totalFrames = logits.shape[1].intValue
         // Only check frames that correspond to our 2-second audio window (not zero-padding)
-        let actualSamples = min(audioBuffer.count, Int(sampleRate * 2.0))
-        let audioFrames = min(Int(Double(actualSamples) / sampleRate / 0.02), totalFrames)
+        let audioFrames = min(Int(Double(job.samples.count) / job.sampleRate / 0.02), totalFrames)
         let checkFrames = max(1, audioFrames)
 
-        let padIdx = vocab.first(where: { $0.value == "<pad>" })?.key ?? -1
+        // Read the scores straight from memory when they're float32 (the normal case)
+        let frameStride = logits.strides[1].intValue
+        let classStride = logits.strides[2].intValue
+        let floatPtr: UnsafeMutablePointer<Float>? = logits.dataType == .float32
+            ? logits.dataPointer.assumingMemoryBound(to: Float.self) : nil
 
         var detectionCount = 0
         var nonPadFrames = 0
@@ -237,32 +294,43 @@ final class PhonemeDetector {
         for frame in 0..<checkFrames {
             var maxVal: Float = -Float.infinity
             var maxIdx = 0
-            for p in 0..<vocabSize {
-                let idx = frame * vocabSize + p
-                let val = logits[idx].floatValue
+            for p in 0..<job.vocabSize {
+                let val: Float
+                if let floatPtr {
+                    val = floatPtr[frame * frameStride + p * classStride]
+                } else {
+                    val = logits[frame * job.vocabSize + p].floatValue
+                }
                 if val > maxVal {
                     maxVal = val
                     maxIdx = p
                 }
             }
 
-            let phonemeName = vocab[maxIdx] ?? "?\(maxIdx)"
+            let phonemeName = job.vocab[maxIdx] ?? "?\(maxIdx)"
             topPhonemes[phonemeName, default: 0] += 1
 
-            if maxIdx == padIdx { continue }
+            if maxIdx == job.padIdx { continue }
 
             nonPadFrames += 1
             // Count ALL variant indices as a match
-            if targetIndices.contains(maxIdx) {
+            if job.targetIndices.contains(maxIdx) {
                 detectionCount += 1
             }
         }
 
-        let ratio = nonPadFrames > 0 ? Float(detectionCount) / Float(nonPadFrames) : 0
-
         let sorted = topPhonemes.sorted { $0.value > $1.value }.prefix(6)
         let topStr = sorted.map { "\($0.key):\($0.value)" }.joined(separator: " ")
-        print("📊 PhonemeDetector: target '\(targetPhoneme)' = \(detectionCount)/\(nonPadFrames) non-pad (\(String(format: "%.0f", ratio * 100))%) | top: \(topStr)")
+        return InferenceResult(detectionCount: detectionCount, nonPadFrames: nonPadFrames, topSummary: topStr)
+    }
+
+    /// Back on the main actor: same decision rules as before.
+    private func apply(_ result: InferenceResult) {
+        let detectionCount = result.detectionCount
+        let nonPadFrames = result.nonPadFrames
+        let ratio = nonPadFrames > 0 ? Float(detectionCount) / Float(nonPadFrames) : 0
+
+        print("📊 PhonemeDetector: target '\(targetPhoneme)' = \(detectionCount)/\(nonPadFrames) non-pad (\(String(format: "%.0f", ratio * 100))%) | top: \(result.topSummary)")
 
         let isActive = ratio > 0.15 && detectionCount >= 1
 
@@ -296,7 +364,11 @@ final class PhonemeDetector {
         }
         do {
             let config = MLModelConfiguration()
-            config.computeUnits = .all
+            // CPU only: on a real iPhone, `.all` sends the model to the Neural Engine/GPU, whose
+            // compiler rejects one of its transpose layers ("axes in perm tensor must be unique")
+            // and the first prediction crashes the app. The simulator always runs on CPU, which is
+            // why this never showed up there. The model is small, so CPU keeps up easily.
+            config.computeUnits = .cpuOnly
             model = try MLModel(contentsOf: url, configuration: config)
             print("✅ PhonemeDetector: model loaded from \(url.lastPathComponent)")
         } catch {
@@ -320,8 +392,22 @@ final class PhonemeDetector {
     /// Maps a sound ID to ALL IPA variants the model might output for that sound.
     /// Some phonemes have long/geminate variants (e.g. "s" and "s.") that should both count.
     static let soundToPhonemes: [String: [String]] = [
-        "s": ["s", "s.", "s:"],
-        "r": ["ɹ", "ɹ.", "ɹ:", "ɻ", "r", "r.", "ɚ", "ɚ.", "ɜː", "ɝ", "ɝ.", "ɜ", "ɜ.", "ɑːɹ", "ɑɹ", "ɔːɹ", "ɛɹ", "ɪɹ", "aɹ", "oɹ", "ʉ", "øː", "ø", "y"],
+        "s": ["s", "s.", "s:", "sʲ", "s̪", "s̪ː", "s^", "sx", "ɕ", "ɕʲ", "ʃ"],
+        "r": [
+            // Pure R consonant
+            "ɹ", "ɹ.", "ɻ", "r", "r.", "rʲ", "r̝", "r̝̊", "r̩",
+            // R-colored vowels
+            "ɚ", "ɜ", "ɜː", "ɝ",
+            // Vowel+R combinations (the model's main output for "errr")
+            "əɜ", "ɑːɹ", "ɔːɹ", "ɛɹ", "ɪɹ", "ʊɹ", "oːɹ",
+            // Schwa-R variants
+            "ər1", "ər2", "ər4", "ər5", "ərɜ",
+            // Other vowel+R-colored combinations
+            "ɑɜ", "aɜ", "oɜ", "uɜ", "iɜ", "yɜ", "uəɜ", "aɪɚ",
+            "aiɜ", "eiɜ", "ouɜ", "ɑuɜ",
+            // Rounded vowels the model uses for sustained "errr"
+            "ʉ", "øː", "ø",
+        ],
         "l": ["l", "l.", "l:"],
         "sh": ["ʃ", "ʃ.", "ʃ:"],
         "ch": ["tʃ", "tʃ."],

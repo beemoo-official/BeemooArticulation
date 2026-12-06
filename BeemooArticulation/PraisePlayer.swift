@@ -15,11 +15,13 @@ final class PraisePlayer {
         voice = VoiceClipNarrationTrack(apiClient: apiClient)
     }
 
-    func play() {
+    /// `onFinish` runs when the clip ends, so a game can wait before listening again
+    /// (otherwise the mic can hear the R in "Great job" / "Super star" from the speaker).
+    func play(onFinish: (() -> Void)? = nil) {
         let choices = Self.phrases.filter { $0 != last }
-        guard let phrase = choices.randomElement() else { return }
+        guard let phrase = choices.randomElement() else { onFinish?(); return }
         last = phrase
-        voice?.speak(phrase, onWord: { _ in }, onFinish: {})
+        voice?.speak(phrase, onWord: { _ in }, onFinish: { onFinish?() })
     }
 
     func stop() { voice?.stop() }

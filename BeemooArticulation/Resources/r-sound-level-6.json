@@ -1,0 +1,128 @@
+{
+  "activityId": "r-sound-level-6",
+  "version": 1,
+  "title": "Beginning R Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "R",
+      "stimuli": [
+        {
+          "stimulusId": "R-INI-01",
+          "targetWord": "rabbit",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rabbit.png",
+          "sentenceText": "The *rabbit* can hop.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_01_The_Rabbit_Can_Hop.png",
+          "audioText": "The rabbit can hop."
+        },
+        {
+          "stimulusId": "R-INI-02",
+          "targetWord": "rain",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rain.png",
+          "sentenceText": "I feel the *rain*.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_02_I_Feel_The_Rain.png",
+          "audioText": "I feel the rain."
+        },
+        {
+          "stimulusId": "R-INI-03",
+          "targetWord": "ring",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Ring.png",
+          "sentenceText": "She has a *ring*.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_03_She_Has_A_Ring.png",
+          "audioText": "She has a ring."
+        },
+        {
+          "stimulusId": "R-INI-04",
+          "targetWord": "red",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Red.png",
+          "sentenceText": "His hat is *red*.",
+          "sentenceImage": "r-sound/words/initial/BEEMOO_Initial_R_Red.png",
+          "audioText": "His hat is red."
+        },
+        {
+          "stimulusId": "R-INI-05",
+          "targetWord": "rice",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rice.png",
+          "sentenceText": "The *rice* is good.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_05_The_Rice_Is_Good.png",
+          "audioText": "The rice is good."
+        },
+        {
+          "stimulusId": "R-INI-06",
+          "targetWord": "rat",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rat.png",
+          "sentenceText": "The *rat* likes the cheese.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_06_The_Rat_Likes_The_Cheese.png",
+          "audioText": "The rat likes the cheese."
+        },
+        {
+          "stimulusId": "R-INI-07",
+          "targetWord": "read",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Read.png",
+          "sentenceText": "I can *read*.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_07_I_Can_Read.png",
+          "audioText": "I can read."
+        },
+        {
+          "stimulusId": "R-INI-08",
+          "targetWord": "rake",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rake.png",
+          "sentenceText": "I *rake* the leaves.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_08_I_Rake_The_Leaves.png",
+          "audioText": "I rake the leaves."
+        },
+        {
+          "stimulusId": "R-INI-09",
+          "targetWord": "rock",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rock.png",
+          "sentenceText": "I have a *rock*.",
+          "sentenceImage": "r-sound/words/initial/BEEMOO_Initial_R_Rock.png",
+          "audioText": "I have a rock."
+        },
+        {
+          "stimulusId": "R-INI-10",
+          "targetWord": "ride",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Ride.png",
+          "sentenceText": "The *ride* is fun.",
+          "sentenceImage": "r-sound/sentences/initial/BEEMOO_Initial_R_Sentence_10_The_Ride_Is_Fun.png",
+          "audioText": "The ride is fun."
+        }
+      ],
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      }
+    }
+  ]
+}

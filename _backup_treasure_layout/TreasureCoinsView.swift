@@ -12,14 +12,14 @@ struct TreasureCoinsConfig: Codable, Sendable {
 
     struct CoinSlot: Codable, Sendable, Identifiable {
         let id: String
-        let asset: String   // gold coin image
-        let x: Double        // center x as fraction of chest image width
-        let y: Double        // center y as fraction of chest image height
-        let diameter: Double // as fraction of chest image width
+        let asset: String
+        let x: Double
+        let y: Double
+        let diameter: Double
     }
 }
 
-// MARK: - Screen view
+// MARK: - Screen view (same pattern as SoundModelingScreenView spot-tap)
 
 struct TreasureCoinsScreenView: View {
     let screen: ScreenConfig
@@ -30,75 +30,92 @@ struct TreasureCoinsScreenView: View {
 
     @Environment(APIClient.self) private var apiClient
 
+    // Phases: same as SoundModelingScreenView
     @State private var phase: Phase = .intro
-    @State private var revealedCoins: Set<String> = []
-    @State private var flippingCoin: String?
     @State private var showActionButton = false
+    @State private var revealedCoins: Set<String> = []
+    @State private var interactionCount = 0
+    @State private var flippingCoin: String?
 
+    // Phoneme detection: same as SoundModelingScreenView
     @State private var phonemeDetector = PhonemeDetector()
+
+    // Narration
     @State private var bubbleVM: NarratedBubbleVM?
-    @State private var narrationTrack: (any NarrationTrack)?
+    @State private var narrationTrack: (any NarrationTrack) = SystemNarrationTrack()
     @State private var sfxPlayer = RemoteAudioPlayer()
 
     private var config: TreasureCoinsConfig? { screen.treasureCoins }
+    private var totalCoins: Int { config?.coins.count ?? 8 }
 
     enum Phase { case intro, playing, celebration }
-    private var beemooCentered: Bool { phase == .intro }
+    private var beemooCentered: Bool { phase == .intro || phase == .celebration }
 
     var body: some View {
         GeometryReader { geo in
-            ZStack {
-                // Beach background
-                if let bg = config?.backgroundAsset {
-                    RemoteImage(filename: bg)
-                        .scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
-                        .ignoresSafeArea()
-                }
-
-                // Treasure chest with coins
+            let layout = TreasureCoinsLayout(size: geo.size, chestAspect: chestAspect)
+            ZStack(alignment: .topLeading) {
+                // Chest with coins
                 if let config {
-                    chestView(config: config, size: geo.size)
+                    chestView(config: config, layout: layout)
                 }
 
-                // Pirate BEEMOO
-                pirateBEEMOO(size: geo.size)
+                // BEEMOO column
+                beemooColumn(layout: layout)
 
-                // Speech bubble
-                if let vm = bubbleVM {
-                    NarratedBubble(vm: vm, contentWidth: min(geo.size.width * (beemooCentered ? 0.4 : 0.3), 300))
-                        .position(
-                            x: beemooCentered ? geo.size.width * 0.38 : geo.size.width * 0.22,
-                            y: beemooCentered ? geo.size.height * 0.2 : geo.size.height * 0.08
-                        )
-                }
-
-                // Intro: Go button
+                // Go button
                 if showActionButton && phase == .intro {
-                    Button { startPlaying() } label: {
+                    Button { transitionToGame() } label: {
                         Text("Go!")
-                            .font(.baloo2(28))
+                            .font(.baloo2(layout.buttonFontSize))
                             .foregroundStyle(.white)
-                            .frame(width: 120, height: 56)
+                            .frame(width: layout.buttonSize.width, height: layout.buttonSize.height)
                             .background(Capsule().fill(Color(hex: "E9503F")))
                             .bmRaisedShadow()
                     }
                     .buttonStyle(.plain)
-                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.88)
+                    .position(layout.buttonCenter)
+                    .transition(.scale.combined(with: .opacity))
+                }
+
+                // Continue button (celebration)
+                if showActionButton && phase == .celebration {
+                    Button { onAdvance() } label: {
+                        Text("Continue")
+                            .font(.baloo2(layout.buttonFontSize))
+                            .foregroundStyle(.white)
+                            .frame(width: layout.buttonSize.width, height: layout.buttonSize.height)
+                            .background(Capsule().fill(Color(hex: "E9503F")))
+                            .bmRaisedShadow()
+                    }
+                    .buttonStyle(.plain)
+                    .position(layout.buttonCenter)
                     .transition(.scale.combined(with: .opacity))
                 }
 
                 // Progress counter
                 if phase == .playing {
-                    Text("\(revealedCoins.count) / \(config?.coins.count ?? 8)")
-                        .font(.nunito(14, weight: .bold))
+                    Text("\(revealedCoins.count) / \(totalCoins)")
+                        .font(.nunito(layout.isCompact ? 14 : 17, weight: .bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                         .background(Capsule().fill(.black.opacity(0.4)))
-                        .position(x: geo.size.width - 60, y: 25)
+                        .fixedSize()
+                        .position(x: geo.size.width - layout.edgeInset - 60, y: layout.chromeCenterY)
                 }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .background {
+            if let bg = config?.backgroundAsset {
+                GeometryReader { full in
+                    RemoteImage(filename: bg)
+                        .scaledToFill()
+                        .frame(width: full.size.width, height: full.size.height)
+                        .clipped()
+                }
+                .ignoresSafeArea()
             }
         }
         .onAppear {
@@ -107,31 +124,33 @@ struct TreasureCoinsScreenView: View {
             startIntroNarration()
         }
         .onDisappear {
-            narrationTrack?.stop()
+            narrationTrack.stop()
             phonemeDetector.stop()
         }
     }
 
+    private var chestAspect: CGFloat {
+        guard let config, config.chestImageHeight > 0 else { return 1402.0 / 1122.0 }
+        return CGFloat(config.chestImageWidth) / CGFloat(config.chestImageHeight)
+    }
+
     // MARK: - Chest + coins
 
-    private func chestView(config: TreasureCoinsConfig, size: CGSize) -> some View {
-        // Size the chest to fit nicely in the center
-        let chestW = size.width * 0.65
-        let chestAR = CGFloat(config.chestImageWidth) / CGFloat(config.chestImageHeight)
-        let chestH = chestW / chestAR
+    private func chestView(config: TreasureCoinsConfig, layout: TreasureCoinsLayout) -> some View {
+        let chestW = layout.chestRect.width
+        let chestH = layout.chestRect.height
 
         return ZStack {
-            // Chest image
             RemoteImage(filename: config.chestAsset)
                 .scaledToFit()
                 .frame(width: chestW, height: chestH)
 
-            // Coin slots overlaid on the chest
             ForEach(config.coins) { coin in
                 coinView(coin: coin, chestW: chestW, chestH: chestH)
             }
         }
-        .position(x: size.width * 0.52, y: size.height * 0.5)
+        .frame(width: chestW, height: chestH)
+        .position(x: layout.chestRect.midX, y: layout.chestRect.midY)
     }
 
     private func coinView(coin: TreasureCoinsConfig.CoinSlot, chestW: CGFloat, chestH: CGFloat) -> some View {
@@ -143,13 +162,11 @@ struct TreasureCoinsScreenView: View {
 
         return ZStack {
             if isRevealed {
-                // Gold coin (revealed)
                 RemoteImage(filename: coin.asset)
                     .scaledToFit()
                     .frame(width: coinSize, height: coinSize)
                     .shadow(color: .yellow.opacity(0.6), radius: 8)
             } else {
-                // Empty slot
                 RemoteImage(filename: config?.slotAsset ?? "")
                     .scaledToFit()
                     .frame(width: coinSize, height: coinSize)
@@ -166,25 +183,50 @@ struct TreasureCoinsScreenView: View {
         .offset(x: x, y: y)
     }
 
-    // MARK: - Pirate BEEMOO
+    // MARK: - BEEMOO column
 
-    private func pirateBEEMOO(size: CGSize) -> some View {
-        RemoteImage(filename: "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png")
-            .scaledToFit()
-            .frame(
-                width: beemooCentered ? size.width * 0.2 : size.width * 0.09,
-                height: beemooCentered ? size.height * 0.42 : size.height * 0.2
-            )
-            .position(
-                x: beemooCentered ? size.width * 0.14 : size.width * 0.06,
-                y: beemooCentered ? size.height * 0.45 : size.height * 0.15
-            )
-            .animation(.spring(duration: 0.6, bounce: 0.2), value: phase)
+    private func beemooColumn(layout: TreasureCoinsLayout) -> some View {
+        VStack(alignment: .leading, spacing: layout.columnSpacing) {
+            Spacer(minLength: 0)
+            if let vm = bubbleVM {
+                NarratedBubble(vm: vm, contentWidth: layout.columnRect.width)
+            }
+            RemoteImage(filename: "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png")
+                .scaledToFit()
+                .frame(maxWidth: layout.beemooMaxSize, maxHeight: layout.beemooMaxSize)
+                .frame(maxWidth: .infinity)
+                .layoutPriority(-1)
+        }
+        .frame(width: layout.columnRect.width, height: layout.columnRect.height, alignment: .bottom)
+        .position(x: layout.columnRect.midX, y: layout.columnRect.midY)
     }
 
-    // MARK: - Phoneme detection
+    // MARK: - Transitions (SAME PATTERN as SoundModelingScreenView)
 
-    private func startListeningForR() {
+    private func transitionToGame() {
+        withAnimation(.spring(duration: 0.5, bounce: 0.15)) {
+            phase = .playing
+            showActionButton = false
+        }
+        // Start listening immediately
+        startPhonemeListening()
+    }
+
+    private func transitionToCelebration() {
+        phonemeDetector.stop()
+        withAnimation(.spring(duration: 0.5, bounce: 0.2)) {
+            phase = .celebration
+            bubbleVM = nil
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            startCelebrationNarration()
+        }
+    }
+
+    // MARK: - Phoneme detection (EXACT SAME PATTERN as snake spot-tap)
+
+    private func startPhonemeListening() {
         let targetIPA = PhonemeDetector.soundToPhoneme["r"] ?? "ɹ"
         listenForNextCoin(targetIPA: targetIPA)
     }
@@ -192,40 +234,44 @@ struct TreasureCoinsScreenView: View {
     private func listenForNextCoin(targetIPA: String) {
         guard let config else { return }
         guard let nextCoin = config.coins.first(where: { !revealedCoins.contains($0.id) }) else {
-            return  // All coins revealed
+            return
         }
 
         phonemeDetector.startListening(for: targetIPA) { [self] in
-            // Flip the coin
-            withAnimation(.easeInOut(duration: 0.25)) {
-                flippingCoin = nextCoin.id
+            // Reveal this coin
+            withAnimation(.spring(duration: 0.35, bounce: 0.4)) {
+                revealedCoins.insert(nextCoin.id)
             }
-            Task {
-                try? await Task.sleep(for: .milliseconds(250))
-                withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
-                    revealedCoins.insert(nextCoin.id)
-                    flippingCoin = nil
-                }
-                sfxPlayer.play("sfx/correct.mp3", from: apiClient)
+            sfxPlayer.play("sfx/correct.mp3", from: apiClient)
+            handleInteraction()
 
-                // Check completion
-                if revealedCoins.count >= config.coins.count {
-                    try? await Task.sleep(for: .milliseconds(500))
-                    startCelebration()
-                } else {
-                    try? await Task.sleep(for: .milliseconds(300))
+            // Listen for the next coin after a short pause
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                if revealedCoins.count < config.coins.count {
                     listenForNextCoin(targetIPA: targetIPA)
                 }
             }
         }
     }
 
-    // MARK: - Narration + phases
+    // MARK: - Interaction handling (SAME as SoundModelingScreenView)
+
+    private func handleInteraction() {
+        interactionCount += 1
+        if interactionCount >= totalCoins {
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                transitionToCelebration()
+            }
+        }
+    }
+
+    // MARK: - Narration
 
     private func startIntroNarration() {
-        guard let track = narrationTrack else { return }
         let text = "Make the *R* sound to reveal a coin!"
-        let vm = NarratedBubbleVM(markerText: text, narrationTrack: track)
+        let vm = NarratedBubbleVM(markerText: text, narrationTrack: narrationTrack)
         vm.isNarrationOff = !settings.narrationEnabled
         self.bubbleVM = vm
         vm.startNarration()
@@ -240,30 +286,9 @@ struct TreasureCoinsScreenView: View {
         }
     }
 
-    private func startPlaying() {
-        guard let track = narrationTrack else { return }
-        withAnimation(.spring(duration: 0.5, bounce: 0.15)) {
-            phase = .playing
-            showActionButton = false
-        }
-        let text = "Say *R*!"
-        let vm = NarratedBubbleVM(markerText: text, narrationTrack: track)
-        vm.isNarrationOff = !settings.narrationEnabled
-        self.bubbleVM = vm
-        vm.startNarration()
-
-        Task {
-            try? await Task.sleep(for: .milliseconds(800))
-            startListeningForR()
-        }
-    }
-
-    private func startCelebration() {
-        guard let track = narrationTrack else { return }
-        phonemeDetector.stop()
-        phase = .celebration
+    private func startCelebrationNarration() {
         let text = "Great job! You revealed all the coins!"
-        let vm = NarratedBubbleVM(markerText: text, narrationTrack: track)
+        let vm = NarratedBubbleVM(markerText: text, narrationTrack: narrationTrack)
         vm.isNarrationOff = !settings.narrationEnabled
         self.bubbleVM = vm
         vm.startNarration()
@@ -272,8 +297,51 @@ struct TreasureCoinsScreenView: View {
             while !(bubbleVM?.narrationFinished ?? true) {
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            try? await Task.sleep(for: .milliseconds(1500))
-            onAdvance()
+            withAnimation(.spring(duration: 0.35)) {
+                showActionButton = true
+            }
         }
+    }
+}
+
+// MARK: - Layout
+
+struct TreasureCoinsLayout {
+    let size: CGSize
+    let chestAspect: CGFloat
+
+    var isCompact: Bool { size.height < 600 }
+    var margin: CGFloat { isCompact ? 10 : 24 }
+    var gap: CGFloat { isCompact ? 8 : 20 }
+
+    var edgeInset: CGFloat { 14 }
+    var chromeCenterY: CGFloat { edgeInset + 22 }
+    private var belowChrome: CGFloat { edgeInset + 44 + (isCompact ? 6 : 14) }
+
+    var columnWidth: CGFloat { min(max(size.width * 0.27, 190), 340) }
+    var columnRect: CGRect {
+        CGRect(x: margin, y: belowChrome, width: columnWidth, height: size.height - belowChrome - margin)
+    }
+    var columnSpacing: CGFloat { isCompact ? 4 : 12 }
+    var beemooMaxSize: CGFloat { min(columnWidth * 0.85, size.height * 0.42) }
+
+    var chestRect: CGRect {
+        let regionX = columnRect.maxX + gap
+        let regionW = size.width - margin - regionX
+        let regionH = size.height - 2 * margin
+        let h = min(regionH, regionW / chestAspect)
+        let w = h * chestAspect
+        let x = regionX + (regionW - w) / 2
+        let y = margin + (regionH - h) * 0.7
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    var buttonSize: CGSize {
+        let h = min(max(chestRect.height * 0.13, 48), isCompact ? 64 : 88)
+        return CGSize(width: h * 2.2, height: h)
+    }
+    var buttonFontSize: CGFloat { buttonSize.height * 0.5 }
+    var buttonCenter: CGPoint {
+        CGPoint(x: chestRect.midX, y: chestRect.minY + chestRect.height * 0.815)
     }
 }

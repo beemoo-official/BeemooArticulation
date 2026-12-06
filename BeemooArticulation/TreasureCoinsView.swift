@@ -9,6 +9,8 @@ struct TreasureCoinsConfig: Codable, Sendable {
     let chestImageWidth: Int
     let chestImageHeight: Int
     let coins: [CoinSlot]
+    /// Optional moving ocean / palms / ship on the background
+    let backgroundMotion: BeachMotionConfig?
 
     struct CoinSlot: Codable, Sendable, Identifiable {
         let id: String
@@ -109,13 +111,8 @@ struct TreasureCoinsScreenView: View {
         }
         .background {
             if let bg = config?.backgroundAsset {
-                GeometryReader { full in
-                    RemoteImage(filename: bg)
-                        .scaledToFill()
-                        .frame(width: full.size.width, height: full.size.height)
-                        .clipped()
-                }
-                .ignoresSafeArea()
+                BeachMotionBackground(imageAsset: bg, motion: config?.backgroundMotion)
+                    .ignoresSafeArea()
             }
         }
         .onAppear {

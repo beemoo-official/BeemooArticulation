@@ -55,9 +55,11 @@ struct SentenceBuilderScreenView: View {
                     cardLayer(layout)
                         .id(index)
                         .transition(.opacity)
-                    if phase == .reward, let stimulus = current {
+                    // The picture shows the whole time: the child looks at it, then builds its sentence
+                    if let stimulus = current {
                         rewardPicture(stimulus, layout: layout)
-                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                            .id(stimulus.stimulusId)
+                            .transition(.scale(scale: 0.85).combined(with: .opacity))
                     }
                     bottomBar(layout)
                 }
@@ -72,7 +74,14 @@ struct SentenceBuilderScreenView: View {
                 }
             }
         }
-        .background { JungleBackground() }
+        .background {
+            if let bg = screen.backgroundAsset {
+                BeachMotionBackground(imageAsset: bg, motion: screen.backgroundMotion)
+                    .ignoresSafeArea()
+            } else {
+                JungleBackground()
+            }
+        }
         .onAppear {
             narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
             startTrial()
@@ -93,7 +102,7 @@ struct SentenceBuilderScreenView: View {
 
     /// Bubble right of BEEMOO with a replay speaker on its right edge. Narrower while the picture shows.
     private func bubble(vm: NarratedBubbleVM, layout: SentenceBuilderLayout) -> some View {
-        let width = layout.bubbleWidth(beside: phase == .reward ? layout.pictureRect : (phase == .surprise && !animalRevealed ? layout.hintRect : nil))
+        let width = layout.bubbleWidth(beside: phase == .surprise ? (animalRevealed ? nil : layout.hintRect) : layout.pictureRect)
         let showSpeaker = phase != .surprise
         return HStack(spacing: -2) {
             BubbleTail()
@@ -101,7 +110,7 @@ struct SentenceBuilderScreenView: View {
                 .overlay { BubbleTail().stroke(Color.bmYellow, lineWidth: 3) }
                 .frame(width: 12, height: 18)
                 .zIndex(1)
-            NarratedBubble(vm: vm, contentWidth: width)
+            NarratedBubble(vm: vm, contentWidth: width, fontSize: layout.isCompact ? 22 : 26)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bubbleHeight = $0 }
             if showSpeaker {
                 speakerButton(layout)
@@ -111,7 +120,7 @@ struct SentenceBuilderScreenView: View {
         .frame(width: width + 10 + (showSpeaker ? layout.speakerSize + 10 : 0), alignment: .leading)
         .position(
             x: layout.bubbleLeft + (width + 10 + (showSpeaker ? layout.speakerSize + 10 : 0)) / 2,
-            y: max(layout.beemooCenter.y, layout.margin + bubbleHeight / 2)
+            y: max(layout.beemooCenter.y, layout.margin + 44 + bubbleHeight / 2)
         )
     }
 
@@ -241,9 +250,12 @@ struct SentenceBuilderScreenView: View {
                     RoundedRectangle(cornerRadius: layout.cardRadius)
                         .stroke(Color.bmYellow, lineWidth: layout.isCompact ? 4 : 6)
                 }
-                .shadow(color: Color.bmYellow.opacity(lastCorrect ? 0.9 : 0.5), radius: lastCorrect ? 22 : 12)
+                .shadow(color: phase == .reward ? Color.bmYellow.opacity(lastCorrect ? 0.9 : 0.5) : .black.opacity(0.18),
+                        radius: phase == .reward ? (lastCorrect ? 22 : 12) : 8, y: phase == .reward ? 0 : 4)
+                .scaleEffect(phase == .reward && lastCorrect ? 1.04 : 1)
+                .animation(.spring(duration: 0.5, bounce: 0.45), value: phase)
 
-            if lastCorrect {
+            if phase == .reward && lastCorrect {
                 ForEach(Array(SparkleStar.around.enumerated()), id: \.offset) { _, star in
                     Image(systemName: "star.fill")
                         .font(.system(size: rect.height * star.size))
@@ -505,34 +517,33 @@ struct SentenceBuilderLayout {
     let size: CGSize
     let wordCount: Int
 
+    // The screen reads top to bottom in the order the child works:
+    //   [BEEMOO + bubble]  [picture]      <- see it, hear it
+    //        [shuffled word cards]
+    //        [tray with the slots]         <- build it
+    //   [progress]      [✓ ✗]      [Next]
+    // Every size comes from the available space, so it composes the same on an iPhone SE and a 13" iPad.
+
     /// iPhone landscape (short screens)
     var isCompact: Bool { size.height < 600 }
     var margin: CGFloat { isCompact ? 10 : 24 }
+    var gap: CGFloat { isCompact ? 8 : 20 }
 
-    var beemooSize: CGFloat { min(max(size.height * 0.26, 84), 180) }
-    /// BEEMOO starts right of the runner's 44pt home button (RunnerChrome)
-    private var beemooLeft: CGFloat { isCompact ? 58 : 72 }
-    var beemooCenter: CGPoint { CGPoint(x: beemooLeft + beemooSize / 2, y: margin + beemooSize / 2) }
-    var bubbleLeft: CGFloat { beemooLeft + beemooSize + 2 }
-    var speakerSize: CGFloat { isCompact ? 38 : 52 }
-
-    /// Bubble text width, leaving room for the speaker and anything sitting top-right
-    func bubbleWidth(beside obstacle: CGRect?) -> CGFloat {
-        let right = (obstacle?.minX ?? size.width - margin) - 12
-        return max(min(right - bubbleLeft - 10 - speakerSize - 10, 520), 160)
-    }
+    // Bottom bar
+    var barHeight: CGFloat { min(max(size.height * 0.1, 44), 68) }
+    var barCenterY: CGFloat { size.height - margin - barHeight / 2 }
 
     // Slots and cards
-    var slotHeight: CGFloat { min(max(size.height * 0.14, 48), 104) }
+    var slotHeight: CGFloat { min(max(size.height * 0.12, 48), 96) }
     var slotGap: CGFloat { isCompact ? 8 : 14 }
-    var trayPadding: CGFloat { slotHeight * 0.22 }
+    var trayPadding: CGFloat { slotHeight * 0.2 }
     var cardRadius: CGFloat { isCompact ? 12 : 18 }
     var trayRadius: CGFloat { isCompact ? 18 : 28 }
     var cardFontSize: CGFloat { slotHeight * 0.44 }
 
     var slotWidth: CGFloat {
         let n = CGFloat(wordCount)
-        let maxTray = min(size.width - margin * 2, isCompact ? 780 : 1000)
+        let maxTray = min(size.width - margin * 2, isCompact ? 780 : 1100)
         let fit = (maxTray - trayPadding * 2 - slotGap * (n - 1)) / n
         return min(fit, slotHeight * 2.4)
     }
@@ -541,8 +552,8 @@ struct SentenceBuilderLayout {
         let n = CGFloat(wordCount)
         let w = n * slotWidth + slotGap * (n - 1) + trayPadding * 2
         let h = slotHeight + trayPadding * 2
-        let centerY = size.height * (isCompact ? 0.6 : 0.58)
-        return CGRect(x: (size.width - w) / 2, y: centerY - h / 2, width: w, height: h)
+        let bottom = size.height - margin - barHeight - gap
+        return CGRect(x: (size.width - w) / 2, y: bottom - h, width: w, height: h)
     }
 
     func slotCenter(_ i: Int) -> CGPoint {
@@ -552,9 +563,10 @@ struct SentenceBuilderLayout {
         )
     }
 
-    /// Cards start in a row halfway between BEEMOO's row and the tray
+    /// The shuffled cards wait in a row right above the tray
+    var cardRowY: CGFloat { trayRect.minY - gap - slotHeight / 2 }
     func homeCenter(_ column: Int) -> CGPoint {
-        CGPoint(x: slotCenter(column).x, y: (margin + beemooSize + trayRect.minY) / 2 + (isCompact ? 2 : 6))
+        CGPoint(x: slotCenter(column).x, y: cardRowY)
     }
 
     /// The slot a dropped card's center lands in (generous, so small fingers don't miss)
@@ -564,16 +576,35 @@ struct SentenceBuilderLayout {
         return (0..<wordCount).contains(i) ? i : nil
     }
 
-    // Reward picture: top-right, above the tray, 3:2 like the sentence art
-    var pictureRect: CGRect {
-        let h = trayRect.minY - margin - (isCompact ? 8 : 16)
-        let w = min(h * 1.5, size.width * 0.36)
-        return CGRect(x: size.width - margin - w, y: margin, width: w, height: w / 1.5)
+    // Top band: everything above the card row
+    var topBand: CGRect {
+        let bottom = cardRowY - slotHeight / 2 - gap
+        return CGRect(x: margin, y: margin, width: size.width - margin * 2, height: max(bottom - margin, 60))
     }
 
-    // Bottom bar
-    var barHeight: CGFloat { min(max(size.height * 0.11, 44), 68) }
-    var barCenterY: CGFloat { size.height - margin - barHeight / 2 }
+    // The picture: as big as the top band allows, 3:2 like the sentence art, on the right
+    var pictureRect: CGRect {
+        let band = topBand
+        let h = min(band.height, band.width * 0.46 / 1.5)
+        let w = h * 1.5
+        return CGRect(x: band.maxX - w, y: band.midY - h / 2, width: w, height: h)
+    }
+
+    // BEEMOO on the left, level with the middle of the picture, right of the runner's home button
+    var beemooSize: CGFloat { min(max(topBand.height * 0.75, 72), isCompact ? 150 : 220) }
+    private var beemooLeft: CGFloat { isCompact ? 58 : 72 }
+    var beemooCenter: CGPoint {
+        let y = max(pictureRect.midY, margin + 44 + beemooSize / 2)
+        return CGPoint(x: beemooLeft + beemooSize / 2, y: min(y, topBand.maxY - beemooSize / 2))
+    }
+    var bubbleLeft: CGFloat { beemooLeft + beemooSize + 2 }
+    var speakerSize: CGFloat { isCompact ? 38 : 52 }
+
+    /// Bubble text width: the room between BEEMOO and the picture (or another card on the right)
+    func bubbleWidth(beside obstacle: CGRect?) -> CGFloat {
+        let right = (obstacle?.minX ?? size.width - margin) - gap
+        return max(min(right - bubbleLeft - 10 - speakerSize - 10, 460), 140)
+    }
 
     // Leaf-wipe hint card, top-right
     var hintRect: CGRect {

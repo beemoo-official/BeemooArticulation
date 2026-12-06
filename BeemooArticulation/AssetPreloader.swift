@@ -110,11 +110,29 @@ final class AssetPreloader {
             paths.append(river.jumpAsset)
             paths.append(river.stoneAsset)
         }
+        if let bg = screen.backgroundAsset { paths.append(bg) }
+        if let mask = screen.backgroundMotion?.maskAsset { paths.append(mask) }
         if let treasure = screen.treasureCoins {
             paths.append(treasure.backgroundAsset)
             paths.append(treasure.chestAsset)
             paths.append(treasure.slotAsset)
             paths.append(contentsOf: treasure.coins.map(\.asset))
+            if let mask = treasure.backgroundMotion?.maskAsset { paths.append(mask) }
+        }
+        if let d = screen.dressPirate {
+            paths += [d.backgroundAsset, d.scrollAsset,
+                      "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"]
+            paths += d.stageAssets
+            paths += d.items.map(\.asset)
+            paths += d.items.map(\.wornAsset)
+            if let mask = d.backgroundMotion?.maskAsset { paths.append(mask) }
+        }
+        if let c = screen.cannonFire {
+            paths += [c.backgroundAsset, c.deckAsset, c.cannonAsset, c.ballAsset, c.crateAsset,
+                      c.smokeAsset, c.flashAsset, c.splashAsset, c.splinterAsset,
+                      "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"]
+            paths += c.targets
+            if let mask = c.backgroundMotion?.maskAsset { paths.append(mask) }
         }
 
         return paths
