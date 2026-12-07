@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A speech sound the child can practice, and the themed world its games live in
-/// (S → jungle, R → space, …). Only live sounds can be opened; the rest show as "coming soon".
+/// (S → jungle, R → pirate, L → space, …). Only live sounds can be opened; the rest show as "coming soon".
 struct SpeechSound: Identifiable {
     let id: String
     /// What the child sees on the tile: "S", "SH", …
@@ -25,8 +25,9 @@ extension SpeechSound {
         SpeechSound(id: "r", letter: "R", world: "Pirate", emoji: "🏴‍☠️",
                     art: "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
                     face: Color(hex: "E9503F"), side: Color(hex: "A8302A"), isLive: true),
-        SpeechSound(id: "l", letter: "L", world: "Ocean", emoji: "🐠",
-                    face: Color(hex: "1E9BE0"), side: Color(hex: "136AA0")),
+        SpeechSound(id: "l", letter: "L", world: "Space", emoji: "🚀",
+                    art: "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+                    face: Color(hex: "1E9BE0"), side: Color(hex: "136AA0"), isLive: true),
         SpeechSound(id: "k", letter: "C", world: "Castle", emoji: "🏰",
                     face: Color(hex: "8B5CF6"), side: Color(hex: "5B36B5")),
         SpeechSound(id: "j", letter: "J", world: "Candy", emoji: "🍭",

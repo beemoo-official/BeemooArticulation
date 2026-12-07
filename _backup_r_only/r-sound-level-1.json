@@ -1,0 +1,192 @@
+{
+  "activityId": "r-sound-level-1",
+  "version": 1,
+  "title": "Make the R Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "treasureCoins",
+      "concept": "R",
+      "text": "Make a growling *R* sound to reveal a coin!",
+      "treasureCoins": {
+        "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+        "backgroundMotion": {
+          "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+          "imageWidth": 1672,
+          "imageHeight": 941,
+          "horizonY": 317,
+          "shoreY": 526,
+          "shipPivotX": 1468,
+          "shipPivotY": 323,
+          "oceanStrength": 3,
+          "oceanSpeed": 1,
+          "sparkle": 0,
+          "swell": 1,
+          "palmSway": 5,
+          "palmSpeed": 0.8,
+          "shipBob": 3,
+          "shipRock": 1.5,
+          "shipSpeed": 1
+        },
+        "chestAsset": "r-sound/treasure/treasure_chest.png",
+        "slotAsset": "r-sound/treasure/coin_slot.png",
+        "chestImageWidth": 1402,
+        "chestImageHeight": 1122,
+        "coins": [
+          {
+            "id": "coin_1",
+            "asset": "r-sound/treasure/coin_ship.png",
+            "x": 0.2384,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_2",
+            "asset": "r-sound/treasure/coin_anchor.png",
+            "x": 0.4099,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_3",
+            "asset": "r-sound/treasure/coin_chest.png",
+            "x": 0.5815,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_4",
+            "asset": "r-sound/treasure/coin_palm.png",
+            "x": 0.753,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_5",
+            "asset": "r-sound/treasure/coin_parrot.png",
+            "x": 0.2384,
+            "y": 0.5925,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_6",
+            "asset": "r-sound/treasure/coin_wheel.png",
+            "x": 0.4099,
+            "y": 0.5925,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_7",
+            "asset": "r-sound/treasure/coin_compass.png",
+            "x": 0.5815,
+            "y": 0.5925,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_8",
+            "asset": "r-sound/treasure/coin_skull.png",
+            "x": 0.753,
+            "y": 0.5925,
+            "diameter": 0.1441
+          }
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "cannonFire",
+      "concept": "R",
+      "cannonFire": {
+        "backgroundAsset": "r-sound/cannons/background_open_sea.png",
+        "deckAsset": "r-sound/cannons/deck.png",
+        "sceneWidth": 1670,
+        "sceneHeight": 941,
+        "horizonY": 281,
+        "railTopY": 485,
+        "cannonAsset": "r-sound/cannons/cannon.png",
+        "cannonWidth": 1101,
+        "cannonHeight": 1123,
+        "muzzleX": 975,
+        "muzzleY": 183,
+        "breechX": 450,
+        "breechY": 560,
+        "fusePath": [
+          [
+            308,
+            180
+          ],
+          [
+            375,
+            167
+          ],
+          [
+            417,
+            217
+          ],
+          [
+            447,
+            287
+          ]
+        ],
+        "ballAsset": "r-sound/cannons/cannonball.png",
+        "crateAsset": "r-sound/cannons/crate_empty.png",
+        "smokeAsset": "r-sound/cannons/smoke.png",
+        "flashAsset": "r-sound/cannons/flash.png",
+        "splashAsset": "r-sound/cannons/splash.png",
+        "splinterAsset": "r-sound/cannons/splinter.png",
+        "targets": [
+          "r-sound/cannons/target_barrel.png",
+          "r-sound/cannons/target_crate.png",
+          "r-sound/cannons/target_buoy.png",
+          "r-sound/cannons/target_boat.png",
+          "r-sound/cannons/target_flag.png"
+        ],
+        "shots": 10,
+        "fuseSeconds": 1.0,
+        "backgroundMotion": {
+          "maskAsset": "r-sound/cannons/motion_mask.png",
+          "imageWidth": 1672,
+          "imageHeight": 941,
+          "horizonY": 281,
+          "shoreY": 941,
+          "shipPivotX": 0,
+          "shipPivotY": 0,
+          "oceanStrength": 2.5,
+          "oceanSpeed": 0.9,
+          "sparkle": 0,
+          "swell": 0.8,
+          "palmSway": 2.0,
+          "palmSpeed": 0.8,
+          "shipBob": 0,
+          "shipRock": 0,
+          "shipSpeed": 0
+        },
+        "wheelContacts": [
+          [
+            140,
+            1078
+          ],
+          [
+            710,
+            1114
+          ],
+          [
+            940,
+            1019
+          ]
+        ],
+        "deckFloorY": 800
+      }
+    },
+    {
+      "n": 3,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

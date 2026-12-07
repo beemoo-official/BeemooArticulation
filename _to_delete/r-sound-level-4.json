@@ -1,0 +1,154 @@
+{
+  "activityId": "r-sound-level-4",
+  "version": 1,
+  "title": "Dress the Pirate",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "dressPirate",
+      "concept": "R",
+      "text": "Make the growling *R* sound to dress the pirate!",
+      "dressPirate": {
+        "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+        "backgroundMotion": {
+          "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+          "imageWidth": 1672,
+          "imageHeight": 941,
+          "horizonY": 317,
+          "shoreY": 526,
+          "shipPivotX": 1468,
+          "shipPivotY": 323,
+          "oceanStrength": 3,
+          "oceanSpeed": 1,
+          "sparkle": 0,
+          "swell": 1,
+          "palmSway": 5,
+          "palmSpeed": 0.8,
+          "shipBob": 3,
+          "shipRock": 1.5,
+          "shipSpeed": 1
+        },
+        "scrollAsset": "r-sound/dress/scroll_panel.png",
+        "scrollImageWidth": 640,
+        "scrollImageHeight": 988,
+        "stageImageWidth": 473,
+        "stageImageHeight": 1125,
+        "stageAssets": [
+          "r-sound/dress/stage_00_base.png",
+          "r-sound/dress/stage_01_breeches.png",
+          "r-sound/dress/stage_02_shirt.png",
+          "r-sound/dress/stage_03_vest.png",
+          "r-sound/dress/stage_04_belt.png",
+          "r-sound/dress/stage_05_boots.png",
+          "r-sound/dress/stage_06_bandana.png",
+          "r-sound/dress/stage_07_hat.png",
+          "r-sound/dress/stage_08_eyepatch.png",
+          "r-sound/dress/stage_09_earring.png",
+          "r-sound/dress/stage_10_sword.png"
+        ],
+        "items": [
+          {
+            "id": "breeches",
+            "asset": "r-sound/dress/item_01_breeches.png",
+            "wornAsset": "r-sound/dress/worn_01_breeches.png",
+            "wornX": 0.1586,
+            "wornY": 0.5964,
+            "wornW": 0.6681,
+            "wornH": 0.2329
+          },
+          {
+            "id": "shirt",
+            "asset": "r-sound/dress/item_02_shirt.png",
+            "wornAsset": "r-sound/dress/worn_02_shirt.png",
+            "wornX": 0.055,
+            "wornY": 0.3956,
+            "wornW": 0.8837,
+            "wornH": 0.2329
+          },
+          {
+            "id": "vest",
+            "asset": "r-sound/dress/item_03_vest.png",
+            "wornAsset": "r-sound/dress/worn_03_vest.png",
+            "wornX": 0.2664,
+            "wornY": 0.3982,
+            "wornW": 0.4609,
+            "wornH": 0.2133
+          },
+          {
+            "id": "belt",
+            "asset": "r-sound/dress/item_04_belt.png",
+            "wornAsset": "r-sound/dress/worn_04_belt.png",
+            "wornX": 0.2981,
+            "wornY": 0.5493,
+            "wornW": 0.4123,
+            "wornH": 0.0853
+          },
+          {
+            "id": "boots",
+            "asset": "r-sound/dress/item_05_boots.png",
+            "wornAsset": "r-sound/dress/worn_05_boots.png",
+            "wornX": 0.0338,
+            "wornY": 0.776,
+            "wornW": 0.9197,
+            "wornH": 0.2133
+          },
+          {
+            "id": "bandana",
+            "asset": "r-sound/dress/item_06_bandana.png",
+            "wornAsset": "r-sound/dress/worn_06_bandana.png",
+            "wornX": 0.0803,
+            "wornY": 0.0924,
+            "wornW": 0.8943,
+            "wornH": 0.1929
+          },
+          {
+            "id": "hat",
+            "asset": "r-sound/dress/item_07_hat.png",
+            "wornAsset": "r-sound/dress/worn_07_hat.png",
+            "wornX": 0.0275,
+            "wornY": 0.0107,
+            "wornW": 0.9345,
+            "wornH": 0.2142
+          },
+          {
+            "id": "eyepatch",
+            "asset": "r-sound/dress/item_08_eyepatch.png",
+            "wornAsset": "r-sound/dress/worn_08_eyepatch.png",
+            "wornX": 0.3488,
+            "wornY": 0.0213,
+            "wornW": 0.4271,
+            "wornH": 0.2933
+          },
+          {
+            "id": "earring",
+            "asset": "r-sound/dress/item_09_earring.png",
+            "wornAsset": "r-sound/dress/worn_09_earring.png",
+            "wornX": 0.129,
+            "wornY": 0.3173,
+            "wornW": 0.1882,
+            "wornH": 0.0729
+          },
+          {
+            "id": "sword",
+            "asset": "r-sound/dress/item_10_sword.png",
+            "wornAsset": "r-sound/dress/worn_10_sword.png",
+            "wornX": 0.5518,
+            "wornY": 0.5058,
+            "wornW": 0.3319,
+            "wornH": 0.2622
+          }
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

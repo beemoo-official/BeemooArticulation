@@ -1,0 +1,371 @@
+import SwiftUI
+import UIKit
+
+// MARK: - Raise the Anchor Screen
+// The child says each word; the anchor is hauled up one step through a tall underwater scene, past the reef
+// and its sea creatures, until it breaks the surface beside the ship. Word panel, listening meter, Skip,
+// BEEMOO and narration are shared with the other word games (WordPracticeUI.swift).
+
+struct AnchorRaiseScreenView: View {
+    let screen: ScreenConfig
+    let activityId: String
+    let settings: RunnerSettings
+    let trialLogger: TrialLogger
+    let onAdvance: () -> Void
+
+    @Environment(APIClient.self) private var apiClient
+
+    @State private var phase: Phase = .intro
+    @State private var currentStimulusIndex = 0
+    @State private var trialId = UUID()
+    @State private var showActionButton = false
+    @State private var wordRecognizer = WordRecognizer()
+    /// True while the current word is waiting to be said (or skipped). Guards against double triggers.
+    @State private var awaitingWord = false
+
+    @State private var bubbleVM: NarratedBubbleVM?
+    @State private var narrationTrack: any NarrationTrack = SystemNarrationTrack()
+    @State private var sfxPlayer = RemoteAudioPlayer()
+    @State private var praise = PraisePlayer()
+    @State private var music = BackgroundMusicPlayer()
+
+    @State private var scene: AnchorRaiseState?
+    @State private var frameDriver = FrameDriver()
+
+    private var config: AnchorRaiseConfig? { screen.anchorRaise }
+    private var stimuli: [StimulusConfig] { screen.stimuli ?? [] }
+    private var currentStimulus: StimulusConfig? {
+        guard currentStimulusIndex < stimuli.count else { return nil }
+        return stimuli[currentStimulusIndex]
+    }
+
+    enum Phase { case intro, climbing, complete }
+    private var beemooCentered: Bool { phase == .intro }
+
+    var body: some View {
+        GeometryReader { geo in
+            let layout = WordPracticeLayout(size: geo.size)
+            ZStack {
+                sceneView
+
+                beemooMascot(size: geo.size, layout: layout)
+
+                if let vm = bubbleVM {
+                    if beemooCentered {
+                        WordPracticeIntroBubble(vm: vm, layout: layout)
+                    } else {
+                        WordPracticeBubble(vm: vm, layout: layout)
+                    }
+                }
+
+                if showActionButton {
+                    Button { startPulling() } label: {
+                        Text("Pull the anchor!")
+                            .font(.baloo2(layout.isCompact ? 22 : 26))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, layout.isCompact ? 10 : 14)
+                            .background(Capsule().fill(Color.bmConceptGreen))
+                            .bmRaisedShadow()
+                    }
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .position(x: layout.introBeemooCenter.x, y: layout.introButtonY)
+                    .transition(.scale.combined(with: .opacity))
+                }
+
+                if phase == .climbing, let stimulus = currentStimulus {
+                    WordPracticePanel(
+                        stimulus: stimulus,
+                        layout: layout,
+                        recognizer: wordRecognizer,
+                        awaitingWord: awaitingWord,
+                        onSpeaker: {
+                            // Pause listening while the app says the word, so it can't hear itself.
+                            wordRecognizer.stop()
+                            narrationTrack.speak(stimulus.targetWord, onWord: { _ in }, onFinish: {
+                                if awaitingWord { listenForCurrentWord() }
+                            })
+                        },
+                        onConfirm: { handleCorrect() }
+                    )
+                    WordPracticeSkipButton(layout: layout, enabled: awaitingWord) { handleSkip() }
+                }
+            }
+            .onAppear { setUpScene(geo: geo, layout: layout) }
+            .onChange(of: geo.size) { _, _ in fitScene(geo: geo, layout: WordPracticeLayout(size: geo.size)) }
+        }
+        .background {   // shown only until the scene images have loaded
+            LinearGradient(colors: [Color(red: 0.05, green: 0.35, blue: 0.62), Color(red: 0.02, green: 0.16, blue: 0.36)],
+                           startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        }
+        .onAppear {
+            praise.configure(apiClient: apiClient)
+            narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
+            music.start("music/silly_walks.m4a", apiClient: apiClient)
+            phase = .intro
+            startIntroNarration()
+        }
+        .onDisappear {
+            narrationTrack.stop()
+            praise.stop()
+            wordRecognizer.stop()
+            frameDriver.stop()
+            music.stop()
+        }
+        .onChange(of: wordRecognizer.isListening) { _, _ in music.resumeIfNeeded() }
+    }
+
+    // MARK: - Scene
+
+    private func setUpScene(geo: GeometryProxy, layout: WordPracticeLayout) {
+        guard scene == nil, let config else { return }
+        let state = AnchorRaiseState(config: config, steps: max(stimuli.count, 1))
+        state.onArrive = { top in handleArrive(reachedTop: top) }
+        scene = state
+        fitScene(geo: geo, layout: layout)
+        frameDriver.onFrame = { dt in state.tick(dt: dt) }
+        frameDriver.start()
+        Task { await state.preload(apiClient: apiClient) }
+    }
+
+    /// The scene is drawn edge to edge (under the safe areas); the chain hangs in the middle of the area right of the word panel.
+    private func fitScene(geo: GeometryProxy, layout: WordPracticeLayout) {
+        guard let scene else { return }
+        let insets = geo.safeAreaInsets
+        let fullW = geo.size.width + insets.leading + insets.trailing
+        let fullH = geo.size.height + insets.top + insets.bottom
+        let freeMinX = insets.leading + layout.columnMaxX
+        let freeMaxX = insets.leading + geo.size.width
+        scene.anchorScreenX = (freeMinX + freeMaxX) / 2 / max(fullW, 1)
+        scene.updateScreenSize(screenW: fullW, screenH: fullH)
+    }
+
+    @ViewBuilder
+    private var sceneView: some View {
+        if let scene, scene.isReady {
+            TimelineView(.animation) { _ in
+                Canvas { ctx, size in
+                    drawScene(scene, in: &ctx, size: size)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        }
+    }
+
+    private func drawScene(_ m: AnchorRaiseState, in ctx: inout GraphicsContext, size: CGSize) {
+        guard let background = m.backgroundImage, let anchor = m.anchorImage else { return }
+        var world = ctx
+        world.scaleBy(x: m.zoom, y: m.zoom)
+        world.translateBy(x: -m.camX, y: -m.camY)
+
+        world.draw(Image(uiImage: background), in: CGRect(x: 0, y: 0, width: m.bw, height: m.bh))
+
+        drawCreatures(m, in: world, front: false)
+
+        // Chain: links hang straight up from the ring, off the top of the screen
+        let ringX = m.chainX, ringY = m.ringY
+        let linkLen: CGFloat = 34, linkW: CGFloat = 20
+        let topVisible = max(m.camY - 60, CGFloat(m.config.chainTopY ?? -1_000_000))
+        var y = ringY - linkLen * 0.6
+        var k = 0
+        while y > topVisible {
+            let rect = CGRect(x: ringX - linkW / 2, y: y - linkLen / 2, width: linkW, height: linkLen)
+            if k % 2 == 0 {
+                let ring = Path(roundedRect: rect, cornerRadius: linkW / 2)
+                world.stroke(ring, with: .color(Color(red: 0.22, green: 0.24, blue: 0.27)), lineWidth: 7)
+                world.stroke(ring, with: .color(Color(red: 0.55, green: 0.58, blue: 0.62)), lineWidth: 2.5)
+            } else {
+                let bar = Path(roundedRect: CGRect(x: ringX - 3.5, y: y - linkLen / 2, width: 7, height: linkLen), cornerRadius: 3.5)
+                world.fill(bar, with: .color(Color(red: 0.3, green: 0.32, blue: 0.36)))
+                world.fill(Path(CGRect(x: ringX - 1, y: y - linkLen / 2 + 4, width: 2, height: linkLen - 8)),
+                           with: .color(Color(red: 0.62, green: 0.65, blue: 0.7)))
+            }
+            y -= linkLen * 0.78
+            k += 1
+        }
+
+        // Anchor: hangs from its ring and swings a little
+        let aw = CGFloat(m.config.anchorWidth)
+        let ah = aw * anchor.size.height / max(anchor.size.width, 1)
+        var a = world
+        a.translateBy(x: ringX, y: ringY)
+        a.rotate(by: .radians(Double(m.swing * 0.12)))
+        a.draw(Image(uiImage: anchor), in: CGRect(x: -aw * CGFloat(m.config.ringX), y: -ah * CGFloat(m.config.ringY), width: aw, height: ah))
+
+        drawCreatures(m, in: world, front: true)
+
+        // The pirate boy pops up on deck to cheer at the end
+        if m.phase == .finale, let cheerImage = m.cheerImage, let f = m.config.cheer {
+            let t = m.finaleTime
+            let rise = min(1, t / 0.45)
+            let bounce = 1 + 0.12 * exp(-5 * t) * sin(14 * t)
+            var c = world
+            c.opacity = Double(rise)
+            c.translateBy(x: f.x + f.w / 2, y: f.y + f.h + (1 - rise) * 40)
+            c.scaleBy(x: bounce, y: bounce)
+            c.draw(Image(uiImage: cheerImage), in: CGRect(x: -f.w / 2, y: -f.h, width: f.w, height: f.h))
+        }
+
+        // Bubbles, sand, splash and confetti
+        let confettiColors: [Color] = [
+            Color(red: 0.96, green: 0.72, blue: 0.04), Color(red: 1, green: 0.56, blue: 0.69),
+            Color(red: 0.49, green: 0.81, blue: 0.29), Color(red: 0.5, green: 0.83, blue: 0.95),
+        ]
+        for p in m.particles {
+            var g = world
+            g.opacity = Double(p.alpha)
+            let r = p.radius
+            switch p.kind {
+            case .bubble:
+                let circle = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+                g.fill(circle, with: .color(.white.opacity(0.18)))
+                g.stroke(circle, with: .color(.white.opacity(0.75)), lineWidth: max(1.2, r * 0.22))
+                g.fill(Path(ellipseIn: CGRect(x: p.x - r * 0.45, y: p.y - r * 0.55, width: r * 0.5, height: r * 0.4)),
+                       with: .color(.white.opacity(0.9)))
+            case .sand:
+                g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                       with: .color(Color(red: 0.86, green: 0.76, blue: 0.55).opacity(0.55)))
+            case .splash:
+                g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
+                       with: .color(Color(red: 0.9, green: 0.97, blue: 1)))
+            case .confetti:
+                g.translateBy(x: p.x, y: p.y)
+                g.rotate(by: .radians(Double(p.rotation)))
+                g.fill(Path(CGRect(x: -r, y: -r * 0.5, width: r * 2, height: r)), with: .color(confettiColors[p.colorIndex]))
+            }
+        }
+    }
+
+    private func drawCreatures(_ m: AnchorRaiseState, in world: GraphicsContext, front: Bool) {
+        guard let creatures = m.config.creatures else { return }
+        for (i, c) in creatures.enumerated() where (c.front ?? false) == front && i < m.creatureImages.count {
+            guard let image = m.creatureImages[i] else { continue }
+            let pose = m.creaturePose(i)
+            let w = CGFloat(c.w), h = w * image.size.height / max(image.size.width, 1)
+            var g = world
+            g.translateBy(x: pose.x, y: pose.y)
+            g.rotate(by: .radians(Double(pose.tilt)))
+            if pose.flip { g.scaleBy(x: -1, y: 1) }
+            g.draw(Image(uiImage: image), in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        }
+    }
+
+    // MARK: - BEEMOO
+
+    private func beemooMascot(size: CGSize, layout: WordPracticeLayout) -> some View {
+        RemoteImage(filename: screen.mascotAsset ?? "mascot/BEEMOO_02_Flying_Hovering.png")
+            .scaledToFit()
+            .frame(
+                width: beemooCentered ? layout.introBeemooSize : layout.beemooSize,
+                height: beemooCentered ? layout.introBeemooSize : layout.beemooSize
+            )
+            .position(beemooCentered ? layout.introBeemooCenter : layout.beemooCenter)
+            .animation(.spring(duration: 0.6, bounce: 0.2), value: phase)
+    }
+
+    // MARK: - Word lifecycle
+    // listen → word heard (or adult taps / Skip) → stop → haul the anchor up → arrive → next word → listen again
+
+    private func listenForCurrentWord() {
+        guard phase == .climbing, let word = currentStimulus?.targetWord else { return }
+        awaitingWord = true
+        wordRecognizer.listen(for: word) { handleCorrect() }
+    }
+
+    private func handleCorrect() {
+        guard awaitingWord, let stimulus = currentStimulus else { return }
+        awaitingWord = false
+        wordRecognizer.stop()
+        logTrial(stimulus: stimulus, outcome: "correct")
+        sfxPlayer.play("sfx/correct.mp3", from: apiClient)
+        if !isFinalStep { praise.play() }
+        scene?.triggerRise()
+    }
+
+    private func handleSkip() {
+        guard awaitingWord, let stimulus = currentStimulus else { return }
+        awaitingWord = false
+        wordRecognizer.stop()
+        logTrial(stimulus: stimulus, outcome: "skip")
+        scene?.triggerRise()
+    }
+
+    private var isFinalStep: Bool { currentStimulusIndex + 1 >= stimuli.count }
+
+    /// Called by the model when a haul finishes (`reachedTop` on the last one).
+    private func handleArrive(reachedTop: Bool) {
+        UIImpactFeedbackGenerator(style: reachedTop ? .medium : .soft).impactOccurred()
+        if reachedTop { sfxPlayer.play("sfx/popEffect.mp3", from: apiClient) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reachedTop ? 0 : 250))
+            advanceStimulus(reachedTop: reachedTop)
+        }
+    }
+
+    private func advanceStimulus(reachedTop: Bool) {
+        let next = currentStimulusIndex + 1
+        if reachedTop || next >= stimuli.count {
+            phase = .complete
+            let vm = NarratedBubbleVM(markerText: "You did it!", narrationTrack: narrationTrack)
+            vm.isNarrationOff = !settings.narrationEnabled
+            bubbleVM = vm
+            vm.startNarration()
+            Task {
+                try? await Task.sleep(for: .milliseconds(3000))   // let the splash and the cheer play
+                onAdvance()
+            }
+            return
+        }
+        currentStimulusIndex = next
+        trialId = UUID()
+        listenForCurrentWord()
+    }
+
+    private func logTrial(stimulus: StimulusConfig, outcome: String) {
+        trialLogger.log(TrialRecord(
+            id: trialId, screenId: screen.n, activityId: activityId,
+            concept: screen.concept, firstTry: true, attempts: 1, timestamp: Date(),
+            stimulusId: stimulus.stimulusId, targetWord: stimulus.targetWord,
+            targetPosition: stimulus.targetPosition, stimulusType: "word",
+            firstAttemptOutcome: outcome
+        ))
+    }
+
+    // MARK: - Narration
+
+    private func startIntroNarration() {
+        let text = screen.text ?? "Help the pirate pull up the anchor! Say the words!"
+        let vm = NarratedBubbleVM(markerText: text, narrationTrack: narrationTrack)
+        vm.isNarrationOff = !settings.narrationEnabled
+        self.bubbleVM = vm
+        vm.startNarration()
+        Task {
+            while !(bubbleVM?.narrationFinished ?? true) {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            withAnimation(.spring(duration: 0.35)) { showActionButton = true }
+        }
+    }
+
+    private func startPulling() {
+        withAnimation(.spring(duration: 0.5, bounce: 0.15)) {
+            phase = .climbing
+            showActionButton = false
+        }
+        let text = "Say the word!"
+        let vm = NarratedBubbleVM(markerText: text, narrationTrack: narrationTrack)
+        vm.isNarrationOff = !settings.narrationEnabled
+        self.bubbleVM = vm
+        vm.startNarration()
+        Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            while !(bubbleVM?.narrationFinished ?? true) {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            listenForCurrentWord()
+        }
+    }
+}

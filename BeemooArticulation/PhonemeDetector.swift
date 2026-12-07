@@ -25,6 +25,8 @@ final class PhonemeDetector {
     private let sampleRate: Double = 16000
     private let inputLength = 160_000  // 10 seconds at 16kHz
     private let framesPerWindow = 499
+    /// How much recent audio each check looks at. Shorter = old sounds drop out faster.
+    private let windowSeconds = 1.0
     private let vocabSize = 392
 
     init() {
@@ -194,7 +196,28 @@ final class PhonemeDetector {
         let detectionCount: Int
         let nonPadFrames: Int
         let topSummary: String
+        /// Frames where R holds a strong share of the model's non-silence belief (see `rShareThreshold`)
+        let rBurstFrames: Int
+        /// Highest R share seen in any single frame (0...1)
+        let maxRShare: Float
+        /// How long the model run took, in milliseconds
+        let millis: Int
     }
+
+    // MARK: - Generous R/S check
+    //
+    // For every 20 ms frame the model gives a probability for each of its ~390 sounds plus a
+    // "nothing new" (pad) class. Instead of only looking at the single top guess, we ask: of the
+    // probability that is NOT "nothing new", how much goes to the target sound's variants?
+    // That is the frame's "R share". A good "arrr" spends its first part on the vowel, which used
+    // to count against it; now we only need a short burst of strong R share anywhere in the window.
+
+    /// A frame counts toward a burst when the target's share of the non-pad probability is at least this.
+    nonisolated static let rShareThreshold: Float = 0.30
+    /// Ignore frames where the model is almost sure nothing is being said (pad probability above this).
+    nonisolated static let padCeiling: Float = 0.97
+    /// How many such frames (20 ms each) are needed. 2 frames = 40 ms of R: generous.
+    nonisolated static let burstFramesNeeded = 2
 
     /// Runs on the main actor every 0.25 s, but only gathers the audio; the heavy model run happens
     /// off the main thread so animations keep drawing smoothly while the mic is listening.
@@ -203,7 +226,7 @@ final class PhonemeDetector {
 
         // Use the last 1.5 seconds — enough context for the model to classify,
         // but short enough to be responsive to what the child just said
-        let recent = Array(audioBuffer.suffix(Int(sampleRate * 1.5)))
+        let recent = Array(audioBuffer.suffix(Int(sampleRate * windowSeconds)))
         guard !recent.isEmpty else { return }
 
         // Check if there's enough energy to bother (skip pure silence)
@@ -244,6 +267,7 @@ final class PhonemeDetector {
 
     /// The model run itself. Never runs on the main thread.
     nonisolated private static func analyze(model: MLModel, job: InferenceJob) -> InferenceResult? {
+        let started = Date()
         var input = job.samples
         let mean = vDSP.mean(input)
         vDSP.add(-mean, input, result: &input)
@@ -290,38 +314,56 @@ final class PhonemeDetector {
         var detectionCount = 0
         var nonPadFrames = 0
         var topPhonemes: [String: Int] = [:]
+        var rBurstFrames = 0
+        var maxRShare: Float = 0
+        var row = [Float](repeating: 0, count: job.vocabSize)
 
         for frame in 0..<checkFrames {
+            // Read this frame's scores
+            for p in 0..<job.vocabSize {
+                if let floatPtr {
+                    row[p] = floatPtr[frame * frameStride + p * classStride]
+                } else {
+                    row[p] = logits[frame * job.vocabSize + p].floatValue
+                }
+            }
+            // Top guess (old rule)
             var maxVal: Float = -Float.infinity
             var maxIdx = 0
-            for p in 0..<job.vocabSize {
-                let val: Float
-                if let floatPtr {
-                    val = floatPtr[frame * frameStride + p * classStride]
-                } else {
-                    val = logits[frame * job.vocabSize + p].floatValue
-                }
-                if val > maxVal {
-                    maxVal = val
-                    maxIdx = p
-                }
+            for p in 0..<job.vocabSize where row[p] > maxVal {
+                maxVal = row[p]
+                maxIdx = p
             }
-
             let phonemeName = job.vocab[maxIdx] ?? "?\(maxIdx)"
             topPhonemes[phonemeName, default: 0] += 1
-
-            if maxIdx == job.padIdx { continue }
-
-            nonPadFrames += 1
-            // Count ALL variant indices as a match
-            if job.targetIndices.contains(maxIdx) {
-                detectionCount += 1
+            if maxIdx != job.padIdx {
+                nonPadFrames += 1
+                if job.targetIndices.contains(maxIdx) { detectionCount += 1 }
             }
+
+            // Probabilities (softmax, safe whether the model outputs log-probs or raw scores)
+            var total: Float = 0
+            var target: Float = 0
+            var pad: Float = 0
+            for p in 0..<job.vocabSize {
+                let e = expf(row[p] - maxVal)
+                total += e
+                if p == job.padIdx { pad = e } else if job.targetIndices.contains(p) { target += e }
+            }
+            guard total > 0 else { continue }
+            let padProb = pad / total
+            guard padProb < PhonemeDetector.padCeiling else { continue }
+            let nonPad = total - pad
+            let share = nonPad > 0 ? target / nonPad : 0
+            maxRShare = max(maxRShare, share)
+            if share >= PhonemeDetector.rShareThreshold { rBurstFrames += 1 }
         }
 
         let sorted = topPhonemes.sorted { $0.value > $1.value }.prefix(6)
         let topStr = sorted.map { "\($0.key):\($0.value)" }.joined(separator: " ")
-        return InferenceResult(detectionCount: detectionCount, nonPadFrames: nonPadFrames, topSummary: topStr)
+        let millis = Int(Date().timeIntervalSince(started) * 1000)
+        return InferenceResult(detectionCount: detectionCount, nonPadFrames: nonPadFrames, topSummary: topStr,
+                               rBurstFrames: rBurstFrames, maxRShare: maxRShare, millis: millis)
     }
 
     /// Back on the main actor: same decision rules as before.
@@ -330,9 +372,13 @@ final class PhonemeDetector {
         let nonPadFrames = result.nonPadFrames
         let ratio = nonPadFrames > 0 ? Float(detectionCount) / Float(nonPadFrames) : 0
 
-        print("📊 PhonemeDetector: target '\(targetPhoneme)' = \(detectionCount)/\(nonPadFrames) non-pad (\(String(format: "%.0f", ratio * 100))%) | top: \(result.topSummary)")
+        print("📊 PhonemeDetector: '\(targetPhoneme)' burst \(result.rBurstFrames) frames, max share \(String(format: "%.0f", result.maxRShare * 100))%, top-guess \(detectionCount)/\(nonPadFrames) (\(String(format: "%.0f", ratio * 100))%) | \(result.millis) ms | top: \(result.topSummary)")
 
-        let isActive = ratio > 0.15 && detectionCount >= 1
+        // Generous: a short burst of strong R share anywhere in the last second,
+        // or the old top-guess rule (kept as a fallback so nothing that passed before fails now).
+        let burst = result.rBurstFrames >= Self.burstFramesNeeded
+        let oldRule = ratio > 0.15 && detectionCount >= 1
+        let isActive = burst || oldRule
 
         if continuousMode {
             // Update continuous state
@@ -408,7 +454,7 @@ final class PhonemeDetector {
             // Rounded vowels the model uses for sustained "errr"
             "ʉ", "øː", "ø",
         ],
-        "l": ["l", "l.", "l:"],
+        "l": ["l", "l̩", "lː", "l.", "l:"],
         "sh": ["ʃ", "ʃ.", "ʃ:"],
         "ch": ["tʃ", "tʃ."],
         "th": ["θ", "θ.", "θ:"],

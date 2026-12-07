@@ -1,0 +1,83 @@
+{
+  "activityId": "l-sound-level-1",
+  "version": 1,
+  "title": "Make the L Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "lightStars",
+      "concept": "L",
+      "text": "Say the *L* sound to light up a star!",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "lightStars": {
+        "backgroundAsset": "l-sound/space/space_background.png",
+        "boxAspect": 0.75,
+        "closeLoop": true,
+        "introText": "Say the *L* sound to light up a star!",
+        "celebrationText": "Wow! You lit up all the stars. It's a rocket!",
+        "stars": [
+          {
+            "x": 0.5,
+            "y": 0.04,
+            "size": 1.25
+          },
+          {
+            "x": 0.64,
+            "y": 0.26,
+            "size": 1
+          },
+          {
+            "x": 0.65,
+            "y": 0.6,
+            "size": 1
+          },
+          {
+            "x": 0.86,
+            "y": 0.86,
+            "size": 1.1
+          },
+          {
+            "x": 0.62,
+            "y": 0.76,
+            "size": 0.9
+          },
+          {
+            "x": 0.5,
+            "y": 0.97,
+            "size": 1.15
+          },
+          {
+            "x": 0.38,
+            "y": 0.76,
+            "size": 0.9
+          },
+          {
+            "x": 0.14,
+            "y": 0.86,
+            "size": 1.1
+          },
+          {
+            "x": 0.35,
+            "y": 0.6,
+            "size": 1
+          },
+          {
+            "x": 0.36,
+            "y": 0.26,
+            "size": 1
+          }
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "L"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "activityId": "l-sound-level-8",
+  "version": 1,
+  "title": "Middle L Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "L",
+      "stimuli": [
+        {
+          "stimulusId": "L-MED-01",
+          "targetWord": "balloon",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Balloon.png",
+          "sentenceText": "The *balloon* is red.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_01_The_Balloon_Is_Red.png",
+          "audioText": "The balloon is red."
+        },
+        {
+          "stimulusId": "L-MED-02",
+          "targetWord": "pillow",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Pillow.png",
+          "sentenceText": "My *pillow* is soft.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_02_My_Pillow_Is_Soft.png",
+          "audioText": "My pillow is soft."
+        },
+        {
+          "stimulusId": "L-MED-03",
+          "targetWord": "yellow",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Yellow.png",
+          "sentenceText": "The duck is *yellow*.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_03_The_Duck_Is_Yellow.png",
+          "audioText": "The duck is yellow."
+        },
+        {
+          "stimulusId": "L-MED-04",
+          "targetWord": "jelly",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Jelly.png",
+          "sentenceText": "I want some *jelly*.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_04_I_Want_Some_Jelly.png",
+          "audioText": "I want some jelly."
+        },
+        {
+          "stimulusId": "L-MED-05",
+          "targetWord": "melon",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Melon.png",
+          "sentenceText": "Cut the *melon*.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_05_Cut_The_Melon.png",
+          "audioText": "Cut the melon."
+        },
+        {
+          "stimulusId": "L-MED-06",
+          "targetWord": "salad",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Salad.png",
+          "sentenceText": "I am eating a *salad*.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_06_I_Am_Eating_A_Salad.png",
+          "audioText": "I am eating a salad."
+        },
+        {
+          "stimulusId": "L-MED-07",
+          "targetWord": "olive",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Olive.png",
+          "sentenceText": "I ate an *olive*.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_07_I_Ate_An_Olive.png",
+          "audioText": "I ate an olive."
+        },
+        {
+          "stimulusId": "L-MED-08",
+          "targetWord": "family",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Family.png",
+          "sentenceText": "The *family* is eating pizza.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_08_The_Family_Is_Eating_Pizza.png",
+          "audioText": "The family is eating pizza."
+        },
+        {
+          "stimulusId": "L-MED-09",
+          "targetWord": "umbrella",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Umbrella.png",
+          "sentenceText": "Open the *umbrella*.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_09_Open_The_Umbrella.png",
+          "audioText": "Open the umbrella."
+        },
+        {
+          "stimulusId": "L-MED-10",
+          "targetWord": "elephant",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "sentenceText": "The *elephant* is big.",
+          "sentenceImage": "l-sound/sentences/medial/BEEMOO_Medial_L_Sentence_10_The_Elephant_Is_Big.png",
+          "audioText": "The elephant is big."
+        }
+      ],
+      "backgroundAsset": "l-sound/space/space_background.png"
+    }
+  ]
+}

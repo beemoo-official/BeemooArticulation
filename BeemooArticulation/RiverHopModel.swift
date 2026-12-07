@@ -23,6 +23,33 @@ struct RiverHopConfig: Codable, Sendable {
     /// body in the same place when the frames swap. Default to the measured values of the current art.
     let standAnchorX: Double?
     let jumpAnchorX: Double?
+    /// Optional crouch frame (wind-up and landing). When set, all frames are drawn at their true sizes
+    /// relative to the standing frame (they must be cut from one sheet at one scale).
+    let crouchAsset: String?
+    let crouchAnchorX: Double?
+    /// Where the water meets each stone, in world units below the feet (splashes and ripples start here).
+    /// Tall stepping objects (barrels) need this; flat stones use the default.
+    let waterlineOffset: Double?
+    /// Optional second air frame for the way down (knees up, feet reaching to land). The jump frame is then
+    /// used only while rising, until `riseFraction` of the flight.
+    let fallAsset: String?
+    let fallAnchorX: Double?
+    let riseFraction: Double?
+    /// For a person: keep the body upright with this small fixed forward lean (radians) instead of
+    /// tilting it along the arc (which suits the elephant).
+    let flightLean: Double?
+    /// Scales squash and stretch (1 = elephant; lower is subtler, for a person).
+    let squashScale: Double?
+    /// Fixed apex height of each hop in world units (default grows with the hop distance).
+    let arcHeight: Double?
+    /// Optional living background: rippling water, swaying palms, a bobbing ship, drifting clouds, bobbing barrels.
+    let motion: SceneMotionConfig?
+    /// Where the feet sit vertically on screen (0 = top, 1 = bottom). Lower leaves room above for high jumps.
+    let cameraFeetY: Double?
+    /// Expanding rings on the water when landing on a stone (default on).
+    let ripples: Bool?
+    /// A treasure chest at the far bank that pops open when the hopper arrives.
+    let chest: ChestConfig?
     let start: Point
     let stones: [Point]
     let end: Point
@@ -30,6 +57,58 @@ struct RiverHopConfig: Codable, Sendable {
     struct Point: Codable, Sendable {
         let x: Double
         let y: Double
+    }
+}
+
+/// Motion for a sea background (see SeaSceneMotion.metal). Numbers are in background pixels and are
+/// measured from one background image, so a new background needs a new mask and numbers.
+struct SceneMotionConfig: Codable, Sendable {
+    let maskAsset: String        // red = ocean, green = palm leaves, blue = ship (any size; sampled by UV)
+    let horizonY: Double
+    let waterBottomY: Double
+    let shipPivotX: Double
+    let shipPivotY: Double
+    let oceanStrength: Double
+    let oceanSpeed: Double
+    let sparkle: Double
+    let swell: Double
+    let palmSway: Double
+    let palmSpeed: Double
+    let shipBob: Double
+    let shipRock: Double         // degrees
+    let shipSpeed: Double
+    /// Barrels (stones) bob up and down by this many pixels.
+    let barrelBob: Double?
+    /// Clouds cut out of the sky; they drift right and fade out before `cloudLimitX` (palms), then come back on the left.
+    let clouds: [Cloud]?
+    let cloudSpeed: Double?
+    let cloudLimitX: Double?
+
+    struct Cloud: Codable, Sendable {
+        let asset: String
+        let x: Double
+        let y: Double
+        let w: Double
+        let h: Double
+    }
+}
+
+/// Closed and open chest pictures (cut from one sheet at one scale), placed in background pixels.
+struct ChestConfig: Codable, Sendable {
+    let closedAsset: String
+    let openAsset: String
+    let closed: Frame
+    let open: Frame
+    /// The chest's own bottom-center and mouth (the pictures include a shadow, so their frames are wider).
+    let baseX: Double?
+    let baseY: Double?
+    let mouthX: Double?
+    let mouthY: Double?
+    struct Frame: Codable, Sendable {
+        let x: Double
+        let y: Double
+        let w: Double
+        let h: Double
     }
 }
 
@@ -43,6 +122,17 @@ final class RiverHopState {
     var backgroundImage: UIImage?
     var standImage: UIImage?
     var jumpImage: UIImage?
+    var crouchImage: UIImage?
+    var fallImage: UIImage?
+    var cloudImages: [UIImage?] = []
+    var chestClosedImage: UIImage?
+    var chestOpenImage: UIImage?
+    /// Clock time when the chest opens (set on reaching the far bank).
+    private(set) var chestOpenAt: CGFloat?
+    private var coinsLeft = 0
+    var motionMask: Image?
+    /// Seconds since the scene started (drives water, clouds and bobbing).
+    private(set) var clock: CGFloat = 0
     var stoneImage: UIImage?
     var isReady = false
 
@@ -113,10 +203,35 @@ final class RiverHopState {
     var bh: CGFloat { CGFloat(config.backgroundHeight) }
     var elephantHeight: CGFloat { CGFloat(config.elephantHeight) }
     var showsJumpFrame: Bool { phase == .flight }
+    /// Seconds left showing the crouch frame after a landing (absorbing the impact).
+    private var landCrouch: CGFloat = 0
+    enum Frame { case stand, crouch, jump, fall }
+    /// Share of the current flight done (0...1), for choosing the rising or falling frame.
+    private var flightProgress: CGFloat = 0
+    var frame: Frame {
+        if phase == .flight {
+            if fallImage != nil && flightProgress >= CGFloat(config.riseFraction ?? 0.45) { return .fall }
+            return .jump
+        }
+        if crouchImage != nil && (phase == .windup || landCrouch > 0) { return .crouch }
+        return .stand
+    }
+    var crouchAnchorX: CGFloat { CGFloat(config.crouchAnchorX ?? config.standAnchorX ?? 0.351) }
+    var fallAnchorX: CGFloat { CGFloat(config.fallAnchorX ?? config.jumpAnchorX ?? 0.366) }
+    /// Squash/stretch strength: 1 for the elephant.
+    private var k: CGFloat { CGFloat(config.squashScale ?? 1) }
+    /// Scales a squash/stretch target around rest (1).
+    private func sq(_ v: CGFloat) -> CGFloat { 1 + (v - 1) * k }
+    private var waterline: CGFloat { CGFloat(config.waterlineOffset ?? 0) }
+    /// Ripples sit just below where the splash starts: under a flat stone's top, or right at a barrel's waterline.
+    private var rippleDrop: CGFloat { config.waterlineOffset == nil ? 14 : 2 }
+    /// The wind-up is held a little longer when there is a real crouch pose to show.
+    private var windupDuration: CGFloat { crouchImage != nil ? 0.24 : 0.16 }
     var hopCount: Int { path.count - 1 }
 
     init(config: RiverHopConfig) {
         self.config = config
+        if let f = config.cameraFeetY { feetScreenY = CGFloat(f) }
         let pts = [config.start] + config.stones + [config.end]
         path = pts.map { CGPoint(x: $0.x, y: $0.y) }
         pos = path[0]
@@ -135,6 +250,26 @@ final class RiverHopState {
         standImage = await st
         jumpImage = await j
         stoneImage = await sn
+        if let crouchPath = config.crouchAsset {
+            crouchImage = await Self.loadImage(crouchPath, from: apiClient)
+        }
+        if let fallPath = config.fallAsset {
+            fallImage = await Self.loadImage(fallPath, from: apiClient)
+        }
+        if let chest = config.chest {
+            chestClosedImage = await Self.loadImage(chest.closedAsset, from: apiClient)
+            chestOpenImage = await Self.loadImage(chest.openAsset, from: apiClient)
+        }
+        if let motion = config.motion {
+            if let maskImage = await Self.loadImage(motion.maskAsset, from: apiClient) {
+                motionMask = Image(uiImage: maskImage)
+            }
+            var loaded: [UIImage?] = []
+            for cloud in motion.clouds ?? [] {
+                loaded.append(await Self.loadImage(cloud.asset, from: apiClient))
+            }
+            cloudImages = loaded
+        }
         isReady = backgroundImage != nil && standImage != nil && stoneImage != nil
     }
 
@@ -200,7 +335,7 @@ final class RiverHopState {
     /// "Start": the camera is already on the elephant; just a little "ready!" bounce.
     func startHopping() {
         cameraMode = .follow
-        sv -= 4
+        sv -= 4 * k
     }
 
     // MARK: Hop
@@ -211,7 +346,8 @@ final class RiverHopState {
         to = path[index + 1]
         timer = 0
         phase = .windup
-        sTarget = 0.84
+        sTarget = sq(0.84)
+        flightProgress = 0
     }
 
     /// Pitch of the body during flight, in radians (nose up on take-off, nose down on landing).
@@ -224,29 +360,34 @@ final class RiverHopState {
 
     /// Apex height above the higher end of the hop: a real-feeling hop, about half the elephant's height.
     private var arcHeight: CGFloat {
+        if let fixed = config.arcHeight { return CGFloat(fixed) }
         let dist = hypot(to.x - from.x, to.y - from.y)
         return 30 + dist * 0.18
     }
 
     func tick(dt rawDt: CGFloat) {
         let dt = min(rawDt, 1.0 / 30.0)
+        clock += dt
+        spawnCoins()
 
         switch phase {
         case .windup:
             // Anticipation: crouch, lean back a touch
             timer += dt
-            pitch += (-0.05 - pitch) * min(1, 14 * dt)
-            if timer >= 0.16 {
+            let windLean: CGFloat = config.flightLean.map { CGFloat($0) * 0.5 } ?? -0.05
+            pitch += (windLean - pitch) * min(1, 14 * dt)
+            if timer >= windupDuration {
                 phase = .flight
                 timer = 0
-                sTarget = 1.08
-                sv += 5      // push off
+                sTarget = sq(1.08)
+                sv += 5 * k  // push off
             }
         case .flight:
             // Projectile: constant horizontal speed, parabolic height, so the arc reads as a real jump
             timer += dt
             let T = flightDuration
             let u = min(timer / T, 1)
+            flightProgress = u
             let h = arcHeight + max(0, from.y - to.y)        // clear the higher end when hopping up
             let x = lerp(from.x, to.x, u)
             let y = lerp(from.y, to.y, u) - 4 * h * u * (1 - u)
@@ -254,16 +395,22 @@ final class RiverHopState {
             // Body follows the direction of travel (softened), so it noses up then down
             let vx = (to.x - from.x) / T
             let vy = ((to.y - from.y) - 4 * h * (1 - 2 * u)) / T
-            pitch = max(-0.32, min(0.32, atan2(vy, max(vx, 1)) * 0.45))
+            if let upright = config.flightLean {
+                pitch = CGFloat(upright)
+            } else {
+                pitch = max(-0.32, min(0.32, atan2(vy, max(vx, 1)) * 0.45))
+            }
             // Stretch on the way up, relax at the apex, brace just before touching down
-            sTarget = u < 0.5 ? 1.08 - 0.12 * u : (u > 0.85 ? 0.97 : 1.02)
+            sTarget = sq(u < 0.5 ? 1.08 - 0.12 * u : (u > 0.85 ? 0.97 : 1.02))
             if u >= 1 { land() }
         case .celebration:
             timer += dt
-            if timer.truncatingRemainder(dividingBy: 0.7) < dt { sv -= 5 }
+            if timer.truncatingRemainder(dividingBy: 0.7) < dt { sv -= 5 * k }
         case .idle:
             sTarget = 1
         }
+
+        if landCrouch > 0 { landCrouch -= dt }
 
         // Springs
         sv += (-420 * (s - sTarget) - 32 * sv) * dt
@@ -290,7 +437,7 @@ final class RiverHopState {
             if u >= 1 {
                 if cameraMode == .pushIn {
                     cameraMode = .follow
-                    sv -= 4      // little "ready!" bounce
+                    sv -= 4 * k  // little "ready!" bounce
                 } else {
                     cameraMode = .overview
                 }
@@ -314,19 +461,24 @@ final class RiverHopState {
         index += 1
         pos = path[index]
         sTarget = 1
-        sv = -6.5        // squash on impact, then the spring settles it
-        pitch = 0.06     // small forward nod as the weight lands
+        sv = -6.5 * k    // squash on impact, then the spring settles it
+        if crouchImage != nil { landCrouch = 0.14 }   // knees bend for a moment as the weight lands
+        pitch = config.flightLean == nil ? 0.06 : 0   // small forward nod as the weight lands (elephant)
         punch = 0.01
         let stone = index - 1
         let onStone = stone >= 0 && stone < stoneDip.count
         if onStone { stoneDipV[stone] += 60 }
-        splash(at: pos, onStone: onStone)
+        splash(at: onStone ? CGPoint(x: pos.x, y: pos.y + waterline) : pos, onStone: onStone)
 
         let reachedEnd = index >= path.count - 1
         if reachedEnd {
             phase = .celebration
             timer = 0
             confetti(at: CGPoint(x: pos.x, y: pos.y - elephantHeight))
+            if config.chest != nil {
+                chestOpenAt = clock + 0.3      // a beat after landing
+                coinsLeft = 46
+            }
         } else {
             phase = .idle
         }
@@ -347,9 +499,9 @@ final class RiverHopState {
                                    radius: CGFloat.random(in: 2...5.5), lifetime: CGFloat.random(in: 0.5...1.0),
                                    color: colors[k % colors.count], isConfetti: false))
         }
-        if onStone {
-            ripples.append(Ripple(x: p.x, y: p.y + 14, age: 0, lifetime: 0.9))
-            ripples.append(Ripple(x: p.x, y: p.y + 14, age: -0.18, lifetime: 0.9))
+        if onStone && (config.ripples ?? true) {
+            ripples.append(Ripple(x: p.x, y: p.y + rippleDrop, age: 0, lifetime: 0.9))
+            ripples.append(Ripple(x: p.x, y: p.y + rippleDrop, age: -0.18, lifetime: 0.9))
         }
     }
 
@@ -365,6 +517,63 @@ final class RiverHopState {
                                    radius: CGFloat.random(in: 4...9), lifetime: CGFloat.random(in: 0.9...1.6),
                                    color: colors[k % colors.count], isConfetti: true))
         }
+    }
+
+    // MARK: Treasure chest
+
+    /// 0 before the chest opens, then seconds since it opened.
+    var chestOpenTime: CGFloat? {
+        guard let t0 = chestOpenAt, clock >= t0 else { return nil }
+        return clock - t0
+    }
+
+    /// A springy pop when the lid flies open: 1 at rest.
+    var chestPop: CGFloat {
+        guard let t = chestOpenTime else { return 1 }
+        return 1 + 0.16 * exp(-4.5 * t) * sin(15 * t + 0.6)
+    }
+
+    /// Gold coins burst out of the open chest over its first ~0.8 s.
+    private func spawnCoins() {
+        guard coinsLeft > 0, let t = chestOpenTime, let chest = config.chest else { return }
+        let n = t < 0.05 ? 14 : 2
+        let o = chest.open
+        let mouth = CGPoint(x: chest.mouthX ?? (o.x + o.w * 0.5), y: chest.mouthY ?? (o.y + o.h * 0.42))
+        let golds: [UIColor] = [
+            UIColor(red: 1, green: 0.84, blue: 0.2, alpha: 1), UIColor(red: 0.98, green: 0.72, blue: 0.08, alpha: 1),
+            UIColor(red: 1, green: 0.93, blue: 0.55, alpha: 1),
+        ]
+        for k in 0..<min(n, coinsLeft) {
+            let angle = -CGFloat.pi / 2 + CGFloat.random(in: -0.9...0.9)
+            let speed = CGFloat.random(in: 260...520)
+            drops.append(WaterDrop(x: mouth.x + CGFloat.random(in: -30...30), y: mouth.y,
+                                   vx: cos(angle) * speed, vy: sin(angle) * speed,
+                                   radius: CGFloat.random(in: 6...10), lifetime: CGFloat.random(in: 0.9...1.4),
+                                   color: golds[k % golds.count], isConfetti: false))
+        }
+        coinsLeft -= min(n, coinsLeft)
+    }
+
+    // MARK: Background motion
+
+    /// How far barrel `k` has bobbed (world px, down is positive).
+    func barrelBob(_ k: Int) -> CGFloat {
+        guard let amp = config.motion?.barrelBob else { return 0 }
+        return CGFloat(amp) * sin(clock * 1.5 + CGFloat(k) * 1.7)
+    }
+
+    /// Where cloud `i` has drifted to (left x, world px) and how visible it is near the ends of its path.
+    func cloudPlacement(_ i: Int) -> (x: CGFloat, alpha: CGFloat) {
+        guard let motion = config.motion, let clouds = motion.clouds, i < clouds.count else { return (0, 0) }
+        let c = clouds[i]
+        let w = CGFloat(c.w)
+        let speed = CGFloat(motion.cloudSpeed ?? 6) * (0.7 + 0.3 * min(CGFloat(c.h) / 60, 2))   // bigger = closer = faster
+        let xa = -w, xb = CGFloat(motion.cloudLimitX ?? Double(bw)) - w
+        let period = max(xb - xa, 1)
+        let x = xa + (CGFloat(c.x) - xa + speed * clock).truncatingRemainder(dividingBy: period)
+        let fade: CGFloat = 250
+        let alpha = max(0, min(1, (x - xa) / fade, (xb - x) / fade))
+        return (x, alpha)
     }
 
     // MARK: Helpers

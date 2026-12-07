@@ -1,0 +1,23 @@
+{
+ "chest": {
+  "closedAsset": "r-sound/barrel-hop/chest_closed.png",
+  "openAsset": "r-sound/barrel-hop/chest_open.png",
+  "closed": {
+   "x": 3703.1,
+   "y": 437.5,
+   "w": 329.7,
+   "h": 174.3
+  },
+  "open": {
+   "x": 3698.0,
+   "y": 392.6,
+   "w": 363.4,
+   "h": 221.9
+  },
+  "baseX": 3935.1,
+  "baseY": 602.0,
+  "mouthX": 3935.1,
+  "mouthY": 480.5
+ },
+ "stoneLandingY": 0.135
+}

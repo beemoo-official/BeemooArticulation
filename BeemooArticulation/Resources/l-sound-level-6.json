@@ -1,0 +1,110 @@
+{
+  "activityId": "l-sound-level-6",
+  "version": 1,
+  "title": "Beginning L Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "L",
+      "stimuli": [
+        {
+          "stimulusId": "L-INI-01",
+          "targetWord": "leaf",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Leaf.png",
+          "sentenceText": "The *leaf* is green.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_01_The_Leaf_Is_Green.png",
+          "audioText": "The leaf is green."
+        },
+        {
+          "stimulusId": "L-INI-02",
+          "targetWord": "lion",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lion.png",
+          "sentenceText": "The *lion* has a big mane.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_02_The_Lion_Has_A_Big_Mane.png",
+          "audioText": "The lion has a big mane."
+        },
+        {
+          "stimulusId": "L-INI-03",
+          "targetWord": "lemon",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lemon.png",
+          "sentenceText": "The *lemon* is sour.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_03_The_Lemon_Is_Sour.png",
+          "audioText": "The lemon is sour."
+        },
+        {
+          "stimulusId": "L-INI-04",
+          "targetWord": "ladder",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Ladder.png",
+          "sentenceText": "Mom is on the *ladder*.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_04_Mom_Is_On_The_Ladder.png",
+          "audioText": "Mom is on the ladder."
+        },
+        {
+          "stimulusId": "L-INI-05",
+          "targetWord": "lamp",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lamp.png",
+          "sentenceText": "Turn on the *lamp*.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_05_Turn_On_The_Lamp.png",
+          "audioText": "Turn on the lamp."
+        },
+        {
+          "stimulusId": "L-INI-06",
+          "targetWord": "log",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Log.png",
+          "sentenceText": "The frog sits on a *log*.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_06_The_Frog_Sits_On_A_Log.png",
+          "audioText": "The frog sits on a log."
+        },
+        {
+          "stimulusId": "L-INI-07",
+          "targetWord": "lamb",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lamb.png",
+          "sentenceText": "The *lamb* eats grass.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_07_The_Lamb_Eats_Grass.png",
+          "audioText": "The lamb eats grass."
+        },
+        {
+          "stimulusId": "L-INI-08",
+          "targetWord": "lips",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lips.png",
+          "sentenceText": "Her *lips* are pink.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_08_Her_Lips_Are_Pink.png",
+          "audioText": "Her lips are pink."
+        },
+        {
+          "stimulusId": "L-INI-09",
+          "targetWord": "lake",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lake.png",
+          "sentenceText": "We swim in the *lake*.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_09_We_Swim_In_The_Lake.png",
+          "audioText": "We swim in the lake."
+        },
+        {
+          "stimulusId": "L-INI-10",
+          "targetWord": "leg",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Leg.png",
+          "sentenceText": "My *leg* hurts.",
+          "sentenceImage": "l-sound/sentences/initial/BEEMOO_Initial_L_Sentence_10_My_Leg_Hurts.png",
+          "audioText": "My leg hurts."
+        }
+      ],
+      "backgroundAsset": "l-sound/space/space_background.png"
+    }
+  ]
+}

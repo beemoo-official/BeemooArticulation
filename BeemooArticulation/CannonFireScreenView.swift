@@ -308,28 +308,6 @@ struct CannonFireScreenView: View {
             .buttonStyle(.plain)
             .position(center)
             .transition(.scale.combined(with: .opacity))
-        } else if screenPhase == .playing, let game {
-            let hearing = game.isBurning
-            Button { game.adultConfirm() } label: {
-                ZStack {
-                    Circle().fill(Color(hex: "E2393B"))
-                    Circle().stroke(Color.bmYellow, lineWidth: size * 0.07)
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: size * 0.42, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: size, height: size)
-                .overlay {
-                    Circle()
-                        .stroke(Color.bmYellow.opacity(hearing ? 0.9 : 0.35), lineWidth: 3)
-                        .scaleEffect(hearing ? 1.25 : 1.1)
-                        .animation(.easeInOut(duration: 0.25), value: hearing)
-                }
-                .bmRaisedShadow()
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("They said R: fire the cannon")
-            .position(center)
         }
     }
 
@@ -366,18 +344,22 @@ struct CannonFireScreenView: View {
             screenPhase = .playing
         }
         game?.begin()
-        speak("Say *R*!") {}
-        listenForR()
+        // Start listening only after BEEMOO finishes "Say R!", so the mic doesn't hear his R.
+        speak("Say *R*!") { [self] in
+            guard screenPhase == .playing else { return }
+            listenForR()
+        }
     }
 
     private func listenForR() {
         let targetIPA = PhonemeDetector.soundToPhoneme["r"] ?? "ɹ"
         phonemeDetector.startListening(for: targetIPA) { [self] in
-            game?.adultConfirm()
-            // Listen again after the shot completes
+            guard let game, screenPhase == .playing else { return }
+            // Fire now, or as soon as the next target is up (same pattern as the coin game)
+            game.adultConfirm()
             Task {
-                try? await Task.sleep(for: .milliseconds(1500))
-                guard screenPhase == .playing else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard screenPhase == .playing, game.phase != .finished else { return }
                 listenForR()
             }
         }
@@ -385,12 +367,13 @@ struct CannonFireScreenView: View {
 
     private func handleHit(shot: Int, byTap: Bool) {
         sfxPlayer.play("sfx/correct.mp3", from: apiClient)
-        praise.play()
+        // No spoken praise between shots: like the coin game, the mic keeps listening the whole
+        // time, and a praise clip from the speaker ("Great job", "Super star") would fire the cannon.
         trialLogger.log(TrialRecord(
             id: UUID(), screenId: screen.n, activityId: activityId,
             concept: screen.concept, firstTry: true, attempts: 1, timestamp: Date(),
             stimulusId: "cannon_shot_\(shot)", stimulusType: "sound",
-            firstAttemptOutcome: byTap ? "adult_confirmed" : "correct"
+            firstAttemptOutcome: "correct"
         ))
     }
 

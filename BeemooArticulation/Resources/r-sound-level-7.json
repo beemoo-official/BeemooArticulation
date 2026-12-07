@@ -104,9 +104,9 @@
           "audioText": "The deer is eating."
         }
       ],
-      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundAsset": "r-sound/treasure/beach_background.png",
       "backgroundMotion": {
-        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "maskAsset": "r-sound/treasure/beach_motion_mask.png",
         "imageWidth": 1672,
         "imageHeight": 941,
         "horizonY": 317,

@@ -48,6 +48,11 @@ struct ContentView: View {
                             homePath.removeLast()
                         }
                         .toolbar(.hidden)
+                    case .lPracticeHome:
+                        SpaceMapView {
+                            homePath.removeLast()
+                        }
+                        .toolbar(.hidden)
                     default:
                         Text("Coming soon")
                     }

@@ -1,0 +1,172 @@
+{
+  "activityId": "r-sound-level-5",
+  "version": 1,
+  "title": "Middle R Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "anchorRaise",
+      "concept": "R",
+      "text": "Help the pirate pull up the anchor! Say the words!",
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
+      "anchorRaise": {
+        "backgroundAsset": "r-sound/anchor/underwater_background.png",
+        "backgroundWidth": 1024,
+        "backgroundHeight": 3584,
+        "anchorAsset": "r-sound/anchor/anchor.png",
+        "anchorWidth": 130,
+        "ringX": 0.502,
+        "ringY": 0.133,
+        "chainX": 600,
+        "startY": 3357,
+        "endY": 712,
+        "surfaceY": 687,
+        "chainTopY": 660,
+        "cameraRingY": 0.42,
+        "viewWidth": 0.85,
+        "creatures": [
+          {
+            "asset": "r-sound/anchor/crab.png",
+            "x": 820,
+            "y": 3462,
+            "w": 110,
+            "motion": "sway",
+            "range": 0,
+            "speed": 1.6,
+            "front": true
+          },
+          {
+            "asset": "r-sound/anchor/octopus.png",
+            "x": 780,
+            "y": 3150,
+            "w": 150,
+            "motion": "bob",
+            "range": 10,
+            "speed": 1.0
+          },
+          {
+            "asset": "r-sound/anchor/fish_school.png",
+            "x": 700,
+            "y": 2600,
+            "w": 220,
+            "motion": "swim",
+            "range": 150,
+            "speed": 0.3,
+            "facesLeft": true
+          },
+          {
+            "asset": "r-sound/anchor/turtle.png",
+            "x": 640,
+            "y": 1900,
+            "w": 210,
+            "motion": "swim",
+            "range": 180,
+            "speed": 0.22,
+            "facesLeft": true
+          },
+          {
+            "asset": "r-sound/anchor/clownfish.png",
+            "x": 810,
+            "y": 1530,
+            "w": 105,
+            "motion": "swim",
+            "range": 50,
+            "speed": 0.8,
+            "front": true,
+            "facesLeft": true
+          }
+        ],
+        "cheerAsset": "r-sound/barrel-hop/pirate_rise.png",
+        "cheer": {
+          "x": 668,
+          "y": 509,
+          "w": 44,
+          "h": 88
+        },
+        "finaleRingY": 0.62
+      },
+      "stimuli": [
+        {
+          "stimulusId": "R-MED-01",
+          "targetWord": "carrot",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Carrot.png",
+          "audioText": "Say carrot."
+        },
+        {
+          "stimulusId": "R-MED-02",
+          "targetWord": "pirate",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Pirate.png",
+          "audioText": "Say pirate."
+        },
+        {
+          "stimulusId": "R-MED-03",
+          "targetWord": "parrot",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Parrot.png",
+          "audioText": "Say parrot."
+        },
+        {
+          "stimulusId": "R-MED-04",
+          "targetWord": "cherry",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Cherry.png",
+          "audioText": "Say cherry."
+        },
+        {
+          "stimulusId": "R-MED-05",
+          "targetWord": "giraffe",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Giraffe.png",
+          "audioText": "Say giraffe."
+        },
+        {
+          "stimulusId": "R-MED-06",
+          "targetWord": "carry",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Carry.png",
+          "audioText": "Say carry."
+        },
+        {
+          "stimulusId": "R-MED-07",
+          "targetWord": "orange",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Orange.png",
+          "audioText": "Say orange."
+        },
+        {
+          "stimulusId": "R-MED-08",
+          "targetWord": "syrup",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Syrup.png",
+          "audioText": "Say syrup."
+        },
+        {
+          "stimulusId": "R-MED-09",
+          "targetWord": "cereal",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Cereal.png",
+          "audioText": "Say cereal."
+        },
+        {
+          "stimulusId": "R-MED-10",
+          "targetWord": "berry",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Berry.png",
+          "audioText": "Say berry."
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

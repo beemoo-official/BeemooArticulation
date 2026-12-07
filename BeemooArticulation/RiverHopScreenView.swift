@@ -13,6 +13,7 @@ struct RiverHopScreenView: View {
     let onAdvance: () -> Void
 
     @Environment(APIClient.self) private var apiClient
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var phase: Phase = .intro
     @State private var currentStimulusIndex = 0
@@ -103,7 +104,14 @@ struct RiverHopScreenView: View {
             .onAppear { setUpScene(geo: geo, layout: layout) }
             .onChange(of: geo.size) { _, _ in fitScene(geo: geo, layout: WordPracticeLayout(size: geo.size)) }
         }
-        .background { JungleBackground() }   // shown only until the river images have loaded
+        .background {   // shown only until the scene images have loaded
+            if screen.mascotAsset != nil {
+                LinearGradient(colors: [Color(red: 0.36, green: 0.72, blue: 0.95), Color(red: 0.2, green: 0.75, blue: 0.82)],
+                               startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            } else {
+                JungleBackground()
+            }
+        }
         .onAppear {
             praise.configure(apiClient: apiClient)
             narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
@@ -151,9 +159,14 @@ struct RiverHopScreenView: View {
     @ViewBuilder
     private var riverScene: some View {
         if let river, river.isReady {
-            TimelineView(.animation) { _ in
-                Canvas { ctx, size in
-                    drawScene(river, in: &ctx, size: size)
+            GeometryReader { geo in
+                TimelineView(.animation) { _ in
+                    ZStack {
+                        backgroundLayer(river, size: geo.size)
+                        Canvas { ctx, size in
+                            drawForeground(river, in: &ctx, size: size)
+                        }
+                    }
                 }
             }
             .ignoresSafeArea()
@@ -162,18 +175,88 @@ struct RiverHopScreenView: View {
         }
     }
 
-    /// Draws in world units (pixels of the river background) through the camera.
-    /// The elephant is anchored at its feet, so squash, stretch and lean pivot on the stone.
-    private func drawScene(_ m: RiverHopState, in ctx: inout GraphicsContext, size: CGSize) {
-        guard let background = m.backgroundImage, let stoneImage = m.stoneImage else { return }
-        let zoom = m.zoom * (1 + m.punch)
+    /// The background (and drifting clouds), with the water/palms/ship shader when the level has motion.
+    @ViewBuilder
+    private func backgroundLayer(_ m: RiverHopState, size: CGSize) -> some View {
+        let canvas = Canvas { ctx, size in drawBackground(m, in: &ctx, size: size) }
+        if let motion = m.config.motion, let mask = m.motionMask, !reduceMotion {
+            canvas.layerEffect(seaShader(m, motion: motion, mask: mask, size: size),
+                               maxSampleOffset: CGSize(width: 40, height: 40))
+        } else {
+            canvas
+        }
+    }
 
+    private func seaShader(_ m: RiverHopState, motion: SceneMotionConfig, mask: Image, size: CGSize) -> Shader {
+        ShaderLibrary.seaSceneMotion(
+            .float4(Float(size.width * m.anchorX), Float(size.height / 2), Float(m.camX), Float(m.camY)),
+            .float(Float(m.zoom * (1 + m.punch))),
+            .float2(Float(m.bw), Float(m.bh)),
+            .float(Float(m.clock.truncatingRemainder(dividingBy: 3600))),
+            .float4(Float(motion.oceanStrength), Float(motion.oceanSpeed), Float(motion.sparkle), Float(motion.swell)),
+            .float4(Float(motion.palmSway), Float(motion.palmSpeed), 0, 0),
+            .float4(Float(motion.shipBob), Float(motion.shipRock), Float(motion.shipSpeed), 0),
+            .float4(Float(motion.horizonY), Float(motion.waterBottomY), Float(motion.shipPivotX), Float(motion.shipPivotY)),
+            .image(mask),
+            .float2(Float(size.width), Float(size.height))
+        )
+    }
+
+    /// A context that draws in world units (pixels of the background) through the camera.
+    private func worldContext(_ m: RiverHopState, _ ctx: GraphicsContext, size: CGSize) -> GraphicsContext {
+        let zoom = m.zoom * (1 + m.punch)
         var world = ctx
         world.translateBy(x: size.width * m.anchorX, y: size.height / 2)
         world.scaleBy(x: zoom, y: zoom)
         world.translateBy(x: -m.camX, y: -m.camY)
+        return world
+    }
 
+    private func drawBackground(_ m: RiverHopState, in ctx: inout GraphicsContext, size: CGSize) {
+        guard let background = m.backgroundImage else { return }
+        let world = worldContext(m, ctx, size: size)
         world.draw(Image(uiImage: background), in: CGRect(x: 0, y: 0, width: m.bw, height: m.bh))
+        if let clouds = m.config.motion?.clouds {
+            for (i, cloud) in clouds.enumerated() where i < m.cloudImages.count {
+                guard let image = m.cloudImages[i] else { continue }
+                let place = reduceMotion ? (x: CGFloat(cloud.x), alpha: CGFloat(1)) : m.cloudPlacement(i)
+                guard place.alpha > 0 else { continue }
+                var c = world
+                c.opacity = Double(place.alpha)
+                c.draw(Image(uiImage: image), in: CGRect(x: place.x, y: cloud.y, width: cloud.w, height: cloud.h))
+            }
+        }
+    }
+
+    /// Draws in world units (pixels of the river background) through the camera.
+    /// The elephant is anchored at its feet, so squash, stretch and lean pivot on the stone.
+    private func drawForeground(_ m: RiverHopState, in ctx: inout GraphicsContext, size: CGSize) {
+        guard let stoneImage = m.stoneImage else { return }
+        let world = worldContext(m, ctx, size: size)
+
+        // Treasure chest (behind the hopper): soft shadow, glow once open, closed or open picture with a pop
+        if let chest = m.config.chest, let closedImage = m.chestClosedImage {
+            let c = chest.closed
+            if let t = m.chestOpenTime, let openImage = m.chestOpenImage {
+                let o = chest.open
+                let glowAlpha = min(1, t * 3) * (0.55 + 0.15 * sin(t * 4))
+                let center = CGPoint(x: chest.mouthX ?? (o.x + o.w * 0.5), y: chest.mouthY ?? (o.y + o.h * 0.4))
+                let r = o.w * 0.95
+                world.fill(Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)),
+                           with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.9, blue: 0.45).opacity(glowAlpha),
+                                                                  Color(red: 1, green: 0.8, blue: 0.3).opacity(0)]),
+                                                 center: center, startRadius: 0, endRadius: r))
+                let pop = m.chestPop
+                var g = world
+                // pop about the chest's own bottom-center
+                let base = CGPoint(x: chest.baseX ?? (o.x + o.w * 0.5), y: chest.baseY ?? (o.y + o.h))
+                g.translateBy(x: base.x, y: base.y)
+                g.scaleBy(x: pop, y: pop)
+                g.draw(Image(uiImage: openImage), in: CGRect(x: o.x - base.x, y: o.y - base.y, width: o.w, height: o.h))
+            } else {
+                world.draw(Image(uiImage: closedImage), in: CGRect(x: c.x, y: c.y, width: c.w, height: c.h))
+            }
+        }
 
         // Ripples under the stones
         for r in m.ripples where r.age >= 0 {
@@ -191,18 +274,31 @@ struct RiverHopScreenView: View {
         let sh = sw * stoneImage.size.height / max(stoneImage.size.width, 1)
         let landingY = CGFloat(m.config.stoneLandingY)
         for (k, stone) in m.config.stones.enumerated() {
-            let rect = CGRect(x: stone.x - sw / 2, y: stone.y - landingY * sh + m.stoneDip[k], width: sw, height: sh)
+            let rect = CGRect(x: stone.x - sw / 2, y: stone.y - landingY * sh + m.stoneDip[k] + m.barrelBob(k),
+                              width: sw, height: sh)
             world.draw(Image(uiImage: stoneImage), in: rect)
         }
 
         // Elephant
         let airborne = m.showsJumpFrame
-        if let image = (airborne ? m.jumpImage : m.standImage) ?? m.standImage {
-            let h = m.elephantHeight * (airborne ? 1.04 : 1)
+        let pose = m.frame
+        let frameImage: UIImage? = switch pose {
+        case .jump: m.jumpImage
+        case .fall: m.fallImage
+        case .crouch: m.crouchImage
+        case .stand: m.standImage
+        }
+        if let image = frameImage ?? m.standImage, let standImage = m.standImage {
+            // With a crouch frame, the poses come from one sheet: draw each at its true size relative to standing.
+            // Without one (the elephant), the jump frame is drawn 4% taller.
+            let h = m.crouchImage != nil
+                ? m.elephantHeight * image.size.height / max(standImage.size.height, 1)
+                : m.elephantHeight * (airborne ? 1.04 : 1)
             let w = h * image.size.width / max(image.size.height, 1)
             let s = max(m.s, 0.01)
             let stone = m.index - 1
-            let sink: CGFloat = (!airborne && stone >= 0 && stone < m.stoneDip.count) ? m.stoneDip[stone] : 0
+            let sink: CGFloat = (!airborne && stone >= 0 && stone < m.stoneDip.count)
+                ? m.stoneDip[stone] + m.barrelBob(stone) : 0
 
             var elephant = world
             elephant.translateBy(x: m.pos.x, y: m.pos.y + sink)
@@ -214,7 +310,12 @@ struct RiverHopScreenView: View {
             // Squash and stretch about the feet, keeping the volume
             elephant.scaleBy(x: 1 / sqrt(s), y: s)
             // The feet (not the image center) go on the stone
-            let anchorX = airborne ? m.jumpAnchorX : m.standAnchorX
+            let anchorX = switch pose {
+            case .jump: m.jumpAnchorX
+            case .fall: m.fallAnchorX
+            case .crouch: m.crouchAnchorX
+            case .stand: m.standAnchorX
+            }
             elephant.draw(Image(uiImage: image), in: CGRect(x: -w * anchorX, y: -h, width: w, height: h))
         }
 
@@ -237,7 +338,7 @@ struct RiverHopScreenView: View {
     // MARK: - BEEMOO
 
     private func beemooMascot(size: CGSize, layout: WordPracticeLayout) -> some View {
-        RemoteImage(filename: "mascot/BEEMOO_02_Flying_Hovering.png")
+        RemoteImage(filename: screen.mascotAsset ?? "mascot/BEEMOO_02_Flying_Hovering.png")
             .scaledToFit()
             .frame(
                 width: beemooCentered ? layout.introBeemooSize : layout.beemooSize,
@@ -290,6 +391,13 @@ struct RiverHopScreenView: View {
         hopsDone = river?.index ?? hopsDone
         sfxPlayer.play("sfx/popEffect.mp3", from: apiClient)
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        if reachedEnd && config?.chest != nil {
+            Task {   // the chest bursts open a beat after the landing (RiverHopState.chestOpenAt)
+                try? await Task.sleep(for: .milliseconds(300))
+                sfxPlayer.play("sfx/popEffect.mp3", from: apiClient)
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            }
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(reachedEnd ? 0 : 350))
             advanceStimulus()

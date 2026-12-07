@@ -5,22 +5,52 @@ import Foundation
 /// Switching the session's category back and forth interrupts any music that is playing,
 /// so the mic sets play+record once and narration leaves it alone after that.
 enum GameAudioSession {
+    /// Whether we've already activated the session. setActive(true) blocks the main thread for a
+    /// moment on a real iPhone, and it used to run every time the mic started listening and every
+    /// time a voice line played, which showed up as lag. Now it runs once, and again only after
+    /// something (a call, Siri, a media-services reset) has taken the audio away.
+    private static var isActive = false
+    private static var observing = false
+
     /// Play + record, through the loudspeaker. Applied only if it isn't already the active setup.
     static func activate() throws {
+        observeInterruptions()
         let s = AVAudioSession.sharedInstance()
         if s.category != .playAndRecord || s.mode != .default {
             try s.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+            isActive = false
         }
-        try s.setActive(true)
+        if !isActive {
+            try s.setActive(true)
+            isActive = true
+        }
     }
 
     /// For narration/music: keep play+record if the mic already set it, otherwise plain playback.
     static func prepareForPlayback() {
+        observeInterruptions()
         let s = AVAudioSession.sharedInstance()
         if s.category != .playAndRecord {
             try? s.setCategory(.playback, mode: .spokenAudio)
+            isActive = false
         }
-        try? s.setActive(true)
+        if !isActive {
+            try? s.setActive(true)
+            isActive = true
+        }
+    }
+
+    private static func observeInterruptions() {
+        guard !observing else { return }
+        observing = true
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            if raw == AVAudioSession.InterruptionType.began.rawValue { MainActor.assumeIsolated { isActive = false } }
+        }
+        center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { isActive = false }
+        }
     }
 }
 

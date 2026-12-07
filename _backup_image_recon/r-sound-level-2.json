@@ -1,0 +1,1280 @@
+{
+  "activityId": "r-sound-level-2",
+  "version": 1,
+  "title": "Hear the R Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "rabbit",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Rabbit.png",
+          "meaning": "rabbit"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_16_Boat.png",
+          "meaning": "boat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
+      "introText": "Let's listen for the *R* sound at the beginning!"
+    },
+    {
+      "n": 2,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "rain",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Rain.png",
+          "meaning": "rain"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_05_Ball.png",
+          "meaning": "ball"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_10_Pig.png",
+          "meaning": "pig"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 3,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "ring",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Ring.png",
+          "meaning": "ring"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_04_Bed.png",
+          "meaning": "bed"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 4,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "red",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Red.png",
+          "meaning": "red"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        },
+        {
+          "asset": "s-sound/words/final/BEEMOO_Final_S_REPLACEMENT_Mouse.png",
+          "meaning": "mouse"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 5,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "rice",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Rice.png",
+          "meaning": "rice"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_01_Cat.png",
+          "meaning": "cat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 6,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "rat",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Rat.png",
+          "meaning": "rat"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_02_Dog.png",
+          "meaning": "dog"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 7,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "read",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Read.png",
+          "meaning": "read"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_13_Table.png",
+          "meaning": "table"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 8,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "rake",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Rake.png",
+          "meaning": "rake"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_19_Fish.png",
+          "meaning": "fish"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 9,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "rock",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Rock.png",
+          "meaning": "rock"
+        },
+        {
+          "asset": "s-sound/words/final/BEEMOO_Final_S_REPLACEMENT_Mouse.png",
+          "meaning": "mouse"
+        },
+        {
+          "asset": "s-sound/words/initial/BEEMOO_Initial_S_Sock.png",
+          "meaning": "sock"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 10,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "ride",
+      "choices": [
+        {
+          "asset": "r-sound/words/initial/BEEMOO_Initial_R_Ride_v2.png",
+          "meaning": "ride"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_10_Doll.png",
+          "meaning": "doll"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 11,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "carrot",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Carrot.png",
+          "meaning": "carrot"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
+      "introText": "Now listen for the *R* sound in the middle!"
+    },
+    {
+      "n": 12,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "pirate",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Pirate.png",
+          "meaning": "pirate"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 13,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "parrot",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Parrot.png",
+          "meaning": "parrot"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_03_Apple.png",
+          "meaning": "apple"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_16_Boat.png",
+          "meaning": "boat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 14,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "cherry",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Cherry.png",
+          "meaning": "cherry"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 15,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "giraffe",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Giraffe.png",
+          "meaning": "giraffe"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_07_Goat.png",
+          "meaning": "goat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 16,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "carry",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Carry.png",
+          "meaning": "carry"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_01_Cat.png",
+          "meaning": "cat"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_03_Hat.png",
+          "meaning": "hat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 17,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "orange",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Orange.png",
+          "meaning": "orange"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_14_Leaf.png",
+          "meaning": "leaf"
+        },
+        {
+          "asset": "s-sound/words/initial/BEEMOO_Initial_S_Sun.png",
+          "meaning": "sun"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 18,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "syrup",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Syrup.png",
+          "meaning": "syrup"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 19,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "cereal",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Cereal.png",
+          "meaning": "cereal"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_19_Fish.png",
+          "meaning": "fish"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 20,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "berry",
+      "choices": [
+        {
+          "asset": "r-sound/words/medial/BEEMOO_Medial_R_Berry.png",
+          "meaning": "berry"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_03_Hat.png",
+          "meaning": "hat"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_13_Cup.png",
+          "meaning": "cup"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 21,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "deer",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Deer.png",
+          "meaning": "deer"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_05_Ball.png",
+          "meaning": "ball"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
+      "introText": "Now listen for the *R* sound at the end!"
+    },
+    {
+      "n": 22,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "hear",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Hear.png",
+          "meaning": "hear"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_03_Apple.png",
+          "meaning": "apple"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_13_Table.png",
+          "meaning": "table"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 23,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "ear",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Ear.png",
+          "meaning": "ear"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_02_Dog.png",
+          "meaning": "dog"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 24,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "car",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Car.png",
+          "meaning": "car"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_04_Bed.png",
+          "meaning": "bed"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 25,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "bear",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Bear.png",
+          "meaning": "bear"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_10_Pig.png",
+          "meaning": "pig"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_07_Goat.png",
+          "meaning": "goat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 26,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "hair",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Hair.png",
+          "meaning": "hair"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_10_Doll.png",
+          "meaning": "doll"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 27,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "chair",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Chair.png",
+          "meaning": "chair"
+        },
+        {
+          "asset": "s-sound/words/initial/BEEMOO_Initial_S_Sock.png",
+          "meaning": "sock"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 28,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "pear",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Pear.png",
+          "meaning": "pear"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        },
+        {
+          "asset": "s-sound/words/initial/BEEMOO_Initial_S_Sun.png",
+          "meaning": "sun"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 29,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "jar",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Jar.png",
+          "meaning": "jar"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 30,
+      "type": "soundDiscrimination",
+      "concept": "R",
+      "prompt": "Which one has the *R* sound?",
+      "correct": "star",
+      "choices": [
+        {
+          "asset": "r-sound/words/final/BEEMOO_Final_R_Star.png",
+          "meaning": "star"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_14_Leaf.png",
+          "meaning": "leaf"
+        },
+        {
+          "asset": "s-sound/distractors/BEEMOO_Distractor_13_Cup.png",
+          "meaning": "cup"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      },
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    },
+    {
+      "n": 31,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

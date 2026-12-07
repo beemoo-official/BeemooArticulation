@@ -69,6 +69,7 @@ struct SoundPickerView: View {
             switch sound.id {
             case "s": path.append(Route.sPracticeHome)
             case "r": path.append(Route.rPracticeHome)
+            case "l": path.append(Route.lPracticeHome)
             default: break
             }
             return

@@ -38,7 +38,7 @@
           "stimulusId": "S-MED-03",
           "targetWord": "messy",
           "targetPosition": "medial",
-          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Messy_CLEAN.png",
+          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Messy.png",
           "audioText": "Say messy."
         },
         {
@@ -52,14 +52,14 @@
           "stimulusId": "S-MED-05",
           "targetWord": "castle",
           "targetPosition": "medial",
-          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Castle_FINAL.png",
+          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Castle.png",
           "audioText": "Say castle."
         },
         {
           "stimulusId": "S-MED-06",
           "targetWord": "whistle",
           "targetPosition": "medial",
-          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Whistle_NEW.png",
+          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Whistle.png",
           "audioText": "Say whistle."
         },
         {

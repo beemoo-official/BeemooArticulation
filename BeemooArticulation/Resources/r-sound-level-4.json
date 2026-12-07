@@ -1,7 +1,7 @@
 {
   "activityId": "r-sound-level-4",
   "version": 1,
-  "title": "Dress the Pirate",
+  "title": "Final R Words",
   "umbrella": "clear-speech",
   "orientation": "landscape",
   "concepts": [
@@ -10,139 +10,290 @@
   "screens": [
     {
       "n": 1,
-      "type": "dressPirate",
+      "type": "kraken",
       "concept": "R",
-      "text": "Make the growling *R* sound to dress the pirate!",
-      "dressPirate": {
-        "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
-        "backgroundMotion": {
-          "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
-          "imageWidth": 1672,
-          "imageHeight": 941,
-          "horizonY": 317,
-          "shoreY": 526,
-          "shipPivotX": 1468,
-          "shipPivotY": 323,
-          "oceanStrength": 3,
-          "oceanSpeed": 1,
-          "sparkle": 0,
-          "swell": 1,
-          "palmSway": 5,
-          "palmSpeed": 0.8,
-          "shipBob": 3,
-          "shipRock": 1.5,
-          "shipSpeed": 1
+      "text": "Oh no, a kraken! Say the words to scare it away!",
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "R-FIN-01",
+          "targetWord": "car",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Car.png",
+          "audioText": "Say car."
         },
-        "scrollAsset": "r-sound/dress/scroll_panel.png",
-        "scrollImageWidth": 640,
-        "scrollImageHeight": 988,
-        "stageImageWidth": 473,
-        "stageImageHeight": 1125,
-        "stageAssets": [
-          "r-sound/dress/stage_00_base.png",
-          "r-sound/dress/stage_01_breeches.png",
-          "r-sound/dress/stage_02_shirt.png",
-          "r-sound/dress/stage_03_vest.png",
-          "r-sound/dress/stage_04_belt.png",
-          "r-sound/dress/stage_05_boots.png",
-          "r-sound/dress/stage_06_bandana.png",
-          "r-sound/dress/stage_07_hat.png",
-          "r-sound/dress/stage_08_eyepatch.png",
-          "r-sound/dress/stage_09_earring.png",
-          "r-sound/dress/stage_10_sword.png"
+        {
+          "stimulusId": "R-FIN-02",
+          "targetWord": "star",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Star.png",
+          "audioText": "Say star."
+        },
+        {
+          "stimulusId": "R-FIN-03",
+          "targetWord": "bear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Bear.png",
+          "audioText": "Say bear."
+        },
+        {
+          "stimulusId": "R-FIN-04",
+          "targetWord": "chair",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Chair.png",
+          "audioText": "Say chair."
+        },
+        {
+          "stimulusId": "R-FIN-05",
+          "targetWord": "pear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Pear.png",
+          "audioText": "Say pear."
+        },
+        {
+          "stimulusId": "R-FIN-06",
+          "targetWord": "jar",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Jar.png",
+          "audioText": "Say jar."
+        },
+        {
+          "stimulusId": "R-FIN-07",
+          "targetWord": "deer",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Deer.png",
+          "audioText": "Say deer."
+        },
+        {
+          "stimulusId": "R-FIN-08",
+          "targetWord": "hair",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Hair.png",
+          "audioText": "Say hair."
+        },
+        {
+          "stimulusId": "R-FIN-09",
+          "targetWord": "ear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Ear.png",
+          "audioText": "Say ear."
+        },
+        {
+          "stimulusId": "R-FIN-10",
+          "targetWord": "hear",
+          "targetPosition": "final",
+          "wordImage": "r-sound/words/final/BEEMOO_Final_R_Hear.png",
+          "audioText": "Say hear."
+        }
+      ],
+      "kraken": {
+        "backgroundAsset": "r-sound/kraken/sea_background.png",
+        "backgroundWidth": 2312,
+        "backgroundHeight": 1301,
+        "backgroundX": -320,
+        "backgroundY": -180,
+        "content": {
+          "x": 526,
+          "y": 252,
+          "w": 1034,
+          "h": 638
+        },
+        "seaMotion": {
+          "horizonY": 272,
+          "nearY": 941,
+          "strength": 3,
+          "speed": 1,
+          "shade": 1
+        },
+        "shipAsset": "r-sound/kraken/ship.png",
+        "ship": {
+          "x": 740,
+          "y": 400,
+          "w": 620,
+          "h": 442.2
+        },
+        "shipWaterAsset": "r-sound/kraken/water/water_ship.png",
+        "shipWater": {
+          "x": 710,
+          "y": 813,
+          "w": 680,
+          "h": 61
+        },
+        "headAsset": "r-sound/kraken/kraken_head.png",
+        "headScaredAsset": "r-sound/kraken/kraken_head_scared.png",
+        "headBlinkAssets": [
+          "r-sound/kraken/kraken_head_blink1.png",
+          "r-sound/kraken/kraken_head_blink2.png",
+          "r-sound/kraken/kraken_head_blink3.png"
         ],
-        "items": [
+        "head": {
+          "x": 1050,
+          "y": 262,
+          "w": 500,
+          "h": 380
+        },
+        "headWaterAsset": "r-sound/kraken/water/water_head.png",
+        "headWater": {
+          "x": 1042,
+          "y": 621,
+          "w": 516,
+          "h": 55
+        },
+        "tentacles": [
           {
-            "id": "breeches",
-            "asset": "r-sound/dress/item_01_breeches.png",
-            "wornAsset": "r-sound/dress/worn_01_breeches.png",
-            "wornX": 0.1586,
-            "wornY": 0.5964,
-            "wornW": 0.6681,
-            "wornH": 0.2329
+            "asset": "r-sound/kraken/tentacle_4.png",
+            "baseX": 690,
+            "baseY": 700,
+            "w": 155.8,
+            "h": 436.9,
+            "sway": 0.05,
+            "waterAsset": "r-sound/kraken/water/water_t0.png",
+            "water": {
+              "x": 590,
+              "y": 675,
+              "w": 199,
+              "h": 59
+            }
           },
           {
-            "id": "shirt",
-            "asset": "r-sound/dress/item_02_shirt.png",
-            "wornAsset": "r-sound/dress/worn_02_shirt.png",
-            "wornX": 0.055,
-            "wornY": 0.3956,
-            "wornW": 0.8837,
-            "wornH": 0.2329
+            "asset": "r-sound/kraken/tentacle_3.png",
+            "baseX": 1080,
+            "baseY": 832,
+            "w": 129.0,
+            "h": 299.0,
+            "sway": 0.05,
+            "front": true,
+            "waterAsset": "r-sound/kraken/water/water_t1.png",
+            "water": {
+              "x": 993,
+              "y": 808,
+              "w": 173,
+              "h": 58
+            }
           },
           {
-            "id": "vest",
-            "asset": "r-sound/dress/item_03_vest.png",
-            "wornAsset": "r-sound/dress/worn_03_vest.png",
-            "wornX": 0.2664,
-            "wornY": 0.3982,
-            "wornW": 0.4609,
-            "wornH": 0.2133
+            "asset": "r-sound/kraken/tentacle_1.png",
+            "baseX": 800,
+            "baseY": 690,
+            "w": 171.4,
+            "h": 290.6,
+            "sway": 0.05,
+            "flip": true,
+            "waterAsset": "r-sound/kraken/water/water_t2.png",
+            "water": {
+              "x": 705,
+              "y": 671,
+              "w": 189,
+              "h": 53
+            }
           },
           {
-            "id": "belt",
-            "asset": "r-sound/dress/item_04_belt.png",
-            "wornAsset": "r-sound/dress/worn_04_belt.png",
-            "wornX": 0.2981,
-            "wornY": 0.5493,
-            "wornW": 0.4123,
-            "wornH": 0.0853
+            "asset": "r-sound/kraken/tentacle_5.png",
+            "baseX": 1470,
+            "baseY": 855,
+            "w": 119.2,
+            "h": 213.0,
+            "sway": 0.05,
+            "front": true,
+            "flip": true,
+            "waterAsset": "r-sound/kraken/water/water_t3.png",
+            "water": {
+              "x": 1392,
+              "y": 829,
+              "w": 155,
+              "h": 60
+            }
           },
           {
-            "id": "boots",
-            "asset": "r-sound/dress/item_05_boots.png",
-            "wornAsset": "r-sound/dress/worn_05_boots.png",
-            "wornX": 0.0338,
-            "wornY": 0.776,
-            "wornW": 0.9197,
-            "wornH": 0.2133
+            "asset": "r-sound/kraken/tentacle_5.png",
+            "baseX": 880,
+            "baseY": 852,
+            "w": 135.5,
+            "h": 242.0,
+            "sway": 0.05,
+            "front": true,
+            "waterAsset": "r-sound/kraken/water/water_t4.png",
+            "water": {
+              "x": 795,
+              "y": 827,
+              "w": 169,
+              "h": 59
+            }
           },
           {
-            "id": "bandana",
-            "asset": "r-sound/dress/item_06_bandana.png",
-            "wornAsset": "r-sound/dress/worn_06_bandana.png",
-            "wornX": 0.0803,
-            "wornY": 0.0924,
-            "wornW": 0.8943,
-            "wornH": 0.1929
+            "asset": "r-sound/kraken/tentacle_2.png",
+            "baseX": 680,
+            "baseY": 832,
+            "w": 165.8,
+            "h": 290.1,
+            "sway": 0.05,
+            "front": true,
+            "waterAsset": "r-sound/kraken/water/water_t5.png",
+            "water": {
+              "x": 586,
+              "y": 809,
+              "w": 187,
+              "h": 57
+            }
           },
           {
-            "id": "hat",
-            "asset": "r-sound/dress/item_07_hat.png",
-            "wornAsset": "r-sound/dress/worn_07_hat.png",
-            "wornX": 0.0275,
-            "wornY": 0.0107,
-            "wornW": 0.9345,
-            "wornH": 0.2142
+            "asset": "r-sound/kraken/tentacle_1.png",
+            "baseX": 1290,
+            "baseY": 857,
+            "w": 159.1,
+            "h": 269.9,
+            "sway": 0.05,
+            "front": true,
+            "waterAsset": "r-sound/kraken/water/water_t6.png",
+            "water": {
+              "x": 1200,
+              "y": 832,
+              "w": 179,
+              "h": 59
+            }
           },
           {
-            "id": "eyepatch",
-            "asset": "r-sound/dress/item_08_eyepatch.png",
-            "wornAsset": "r-sound/dress/worn_08_eyepatch.png",
-            "wornX": 0.3488,
-            "wornY": 0.0213,
-            "wornW": 0.4271,
-            "wornH": 0.2933
+            "asset": "r-sound/kraken/tentacle_2.png",
+            "baseX": 610,
+            "baseY": 705,
+            "w": 148.0,
+            "h": 259.0,
+            "sway": 0.05,
+            "flip": true,
+            "waterAsset": "r-sound/kraken/water/water_t7.png",
+            "water": {
+              "x": 523,
+              "y": 683,
+              "w": 173,
+              "h": 56
+            }
           },
           {
-            "id": "earring",
-            "asset": "r-sound/dress/item_09_earring.png",
-            "wornAsset": "r-sound/dress/worn_09_earring.png",
-            "wornX": 0.129,
-            "wornY": 0.3173,
-            "wornW": 0.1882,
-            "wornH": 0.0729
-          },
-          {
-            "id": "sword",
-            "asset": "r-sound/dress/item_10_sword.png",
-            "wornAsset": "r-sound/dress/worn_10_sword.png",
-            "wornX": 0.5518,
-            "wornY": 0.5058,
-            "wornW": 0.3319,
-            "wornH": 0.2622
+            "asset": "r-sound/kraken/tentacle_3.png",
+            "baseX": 1380,
+            "baseY": 870,
+            "w": 108.4,
+            "h": 251.2,
+            "sway": 0.05,
+            "front": true,
+            "flip": true,
+            "waterAsset": "r-sound/kraken/water/water_t8.png",
+            "water": {
+              "x": 1302,
+              "y": 845,
+              "w": 155,
+              "h": 59
+            }
           }
-        ]
+        ],
+        "pirateAsset": "r-sound/barrel-hop/pirate_stand.png",
+        "cheerAsset": "r-sound/barrel-hop/pirate_rise.png",
+        "pirate": {
+          "x": 905,
+          "y": 598,
+          "w": 90,
+          "h": 155
+        }
       }
     },
     {

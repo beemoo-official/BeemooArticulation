@@ -69,7 +69,7 @@ struct ActivityRunnerView: View {
                 RunnerHomeButton(onExit: onDismiss)
                 Spacer()
                 // Games show their own progress; the screen counter just adds clutter
-                if ![.monkeyClimb, .riverHop, .sentenceBuilder, .treasureCoins, .cannonFire, .dressPirate].contains(vm.currentScreen.type) && !isGameActivity {
+                if ![.monkeyClimb, .riverHop, .anchorRaise, .kraken, .sentenceBuilder, .treasureCoins, .cannonFire, .dressPirate, .lightStars].contains(vm.currentScreen.type) && !isGameActivity {
                     ProgressPill(
                         current: vm.currentIndex + 1,
                         total: vm.screenCount
@@ -94,7 +94,7 @@ struct ActivityRunnerView: View {
 
     private var hidesNextButton: Bool {
         switch vm.currentScreen.type {
-        case .receptive, .soundDiscrimination, .wordProduction, .sentenceProduction, .sentenceBuilder, .flashcard, .soundModeling, .monkeyClimb, .riverHop, .treasureCoins, .cannonFire, .dressPirate:
+        case .receptive, .soundDiscrimination, .wordProduction, .sentenceProduction, .sentenceBuilder, .flashcard, .soundModeling, .monkeyClimb, .riverHop, .anchorRaise, .kraken, .treasureCoins, .cannonFire, .dressPirate, .lightStars:
             true
         default:
             false
@@ -183,6 +183,22 @@ struct ActivityRunnerView: View {
                 trialLogger: trialLogger,
                 onAdvance: { vm.advance() }
             )
+        case .anchorRaise:
+            AnchorRaiseScreenView(
+                screen: screen,
+                activityId: config.activityId,
+                settings: settings,
+                trialLogger: trialLogger,
+                onAdvance: { vm.advance() }
+            )
+        case .kraken:
+            KrakenScreenView(
+                screen: screen,
+                activityId: config.activityId,
+                settings: settings,
+                trialLogger: trialLogger,
+                onAdvance: { vm.advance() }
+            )
         case .cannonFire:
             CannonFireScreenView(
                 screen: screen,
@@ -193,6 +209,14 @@ struct ActivityRunnerView: View {
             )
         case .dressPirate:
             DressPirateScreenView(
+                screen: screen,
+                activityId: config.activityId,
+                settings: settings,
+                trialLogger: trialLogger,
+                onAdvance: { vm.advance() }
+            )
+        case .lightStars:
+            LightStarsScreenView(
                 screen: screen,
                 activityId: config.activityId,
                 settings: settings,

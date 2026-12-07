@@ -6,6 +6,8 @@ import SwiftUI
 /// Left column = small BEEMOO + bubble on top, word panel below; the game scene owns the right side.
 struct WordPracticeLayout {
     let size: CGSize
+    /// Put the word card at the left edge of its column instead of the middle, leaving the scene more room.
+    var cardHugsLeft = false
 
     /// iPhone landscape (short screens). Width can't tell iPhone apart: an iPhone 17 is ~874pt wide.
     var isCompact: Bool { size.height < 600 }
@@ -47,6 +49,11 @@ struct WordPracticeLayout {
     var introBubbleTop: CGFloat { 66 }
     var introBubbleWidth: CGFloat { min(columnWidth, 360) }
     var introButtonY: CGFloat { (introBeemooCenter.y + introBeemooSize / 2 + size.height - margin) / 2 }
+
+    /// Right edge of the word card itself (the scene can use everything right of this)
+    var cardMaxX: CGFloat {
+        cardHugsLeft ? margin + cardSize.width : margin + columnWidth / 2 + cardSize.width / 2
+    }
 
     var cardSize: CGSize {
         let maxH = panelRect.height - controlsHeight
@@ -192,7 +199,8 @@ struct WordPracticePanel: View {
                     .opacity(awaitingWord ? 1 : 0.5)
             }
         }
-        .frame(width: layout.columnWidth, height: layout.panelRect.height)
+        .frame(width: layout.columnWidth, height: layout.panelRect.height,
+               alignment: layout.cardHugsLeft ? .leading : .center)
         .position(x: layout.panelRect.midX, y: layout.panelRect.midY)
     }
 }

@@ -1,0 +1,740 @@
+{
+  "activityId": "l-sound-level-2",
+  "version": 1,
+  "title": "Hear the L Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "leaf",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Leaf.png",
+          "meaning": "leaf"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "introText": "Let's listen for the *L* sound at the beginning!"
+    },
+    {
+      "n": 2,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "lion",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Lion.png",
+          "meaning": "lion"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_19_Fish.png",
+          "meaning": "fish"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 3,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "lemon",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Lemon.png",
+          "meaning": "lemon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_16_Boat.png",
+          "meaning": "boat"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 4,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "ladder",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Ladder.png",
+          "meaning": "ladder"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 5,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "lamp",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Lamp.png",
+          "meaning": "lamp"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 6,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "log",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Log.png",
+          "meaning": "log"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 7,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "lamb",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Lamb.png",
+          "meaning": "lamb"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 8,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "lips",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Lips.png",
+          "meaning": "lips"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 9,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "lake",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Lake.png",
+          "meaning": "lake"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 10,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "leg",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Leg.png",
+          "meaning": "leg"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 11,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "balloon",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Balloon.png",
+          "meaning": "balloon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "introText": "Now listen for the *L* sound in the middle!"
+    },
+    {
+      "n": 12,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "pillow",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Pillow.png",
+          "meaning": "pillow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_16_Boat.png",
+          "meaning": "boat"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 13,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "yellow",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Yellow.png",
+          "meaning": "yellow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_19_Fish.png",
+          "meaning": "fish"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 14,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "jelly",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Jelly.png",
+          "meaning": "jelly"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 15,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "melon",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Melon.png",
+          "meaning": "melon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 16,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "salad",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Salad.png",
+          "meaning": "salad"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 17,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "olive",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Olive.png",
+          "meaning": "olive"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_16_Boat.png",
+          "meaning": "boat"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 18,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "family",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Family.png",
+          "meaning": "family"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 19,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "umbrella",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Umbrella.png",
+          "meaning": "umbrella"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_19_Fish.png",
+          "meaning": "fish"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 20,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "elephant",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "meaning": "elephant"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 21,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "ball",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Ball.png",
+          "meaning": "ball"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "introText": "Now listen for the *L* sound at the end!"
+    },
+    {
+      "n": 22,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "bell",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Bell.png",
+          "meaning": "bell"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 23,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "doll",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Doll.png",
+          "meaning": "doll"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 24,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "shell",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Shell.png",
+          "meaning": "shell"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 25,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "nail",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Nail.png",
+          "meaning": "nail"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 26,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "tail",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Tail.png",
+          "meaning": "tail"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 27,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "mail",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Mail.png",
+          "meaning": "mail"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 28,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "wheel",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Wheel.png",
+          "meaning": "wheel"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_19_Fish.png",
+          "meaning": "fish"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 29,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "seal",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Seal.png",
+          "meaning": "seal"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 30,
+      "type": "soundDiscrimination",
+      "concept": "L",
+      "prompt": "Which one has the *L* sound?",
+      "correct": "pail",
+      "choices": [
+        {
+          "asset": "l-sound/words/final/BEEMOO_Final_L_Pail.png",
+          "meaning": "pail"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "l-sound/space/space_background.png",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png"
+    },
+    {
+      "n": 31,
+      "type": "celebration",
+      "concept": "L"
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "activityId": "r-sound-level-8",
+  "version": 1,
+  "title": "Middle R Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "R",
+      "stimuli": [
+        {
+          "stimulusId": "R-MED-01",
+          "targetWord": "carrot",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Carrot.png",
+          "sentenceText": "I eat the *carrot*.",
+          "sentenceImage": "r-sound/words/medial/BEEMOO_Medial_R_Carrot.png",
+          "audioText": "I eat the carrot."
+        },
+        {
+          "stimulusId": "R-MED-02",
+          "targetWord": "pirate",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Pirate.png",
+          "sentenceText": "The *pirate* has a ship.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_02_The_Pirate_Has_A_Ship.png",
+          "audioText": "The pirate has a ship."
+        },
+        {
+          "stimulusId": "R-MED-03",
+          "targetWord": "parrot",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Parrot.png",
+          "sentenceText": "The *parrot* can talk.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_03_The_Parrot_Can_Talk.png",
+          "audioText": "The parrot can talk."
+        },
+        {
+          "stimulusId": "R-MED-04",
+          "targetWord": "cherry",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Cherry.png",
+          "sentenceText": "My cake has a *cherry*.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_04_My_Cake_Has_A_Cherry.png",
+          "audioText": "My cake has a cherry."
+        },
+        {
+          "stimulusId": "R-MED-05",
+          "targetWord": "giraffe",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Giraffe.png",
+          "sentenceText": "The *giraffe* is tall.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_05_The_Giraffe_Is_Tall.png",
+          "audioText": "The giraffe is tall."
+        },
+        {
+          "stimulusId": "R-MED-06",
+          "targetWord": "carry",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Carry.png",
+          "sentenceText": "She can *carry* the baby.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_06_She_Can_Carry_The_Baby.png",
+          "audioText": "She can carry the baby."
+        },
+        {
+          "stimulusId": "R-MED-07",
+          "targetWord": "orange",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Orange.png",
+          "sentenceText": "The *orange* is yummy.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_07_The_Orange_Is_Yummy.png",
+          "audioText": "The orange is yummy."
+        },
+        {
+          "stimulusId": "R-MED-08",
+          "targetWord": "syrup",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Syrup.png",
+          "sentenceText": "I put *syrup* on my waffle.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_08_I_Put_Syrup_On_My_Waffle.png",
+          "audioText": "I put syrup on my waffle."
+        },
+        {
+          "stimulusId": "R-MED-09",
+          "targetWord": "cereal",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Cereal.png",
+          "sentenceText": "I eat a bowl of *cereal*.",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_09_I_Eat_A_Bowl_Of_Cereal.png",
+          "audioText": "I eat a bowl of cereal."
+        },
+        {
+          "stimulusId": "R-MED-10",
+          "targetWord": "berry",
+          "targetPosition": "medial",
+          "wordImage": "r-sound/words/medial/BEEMOO_Medial_R_Berry.png",
+          "sentenceText": "May I have a *berry*?",
+          "sentenceImage": "r-sound/sentences/medial/BEEMOO_Medial_R_Sentence_10_May_I_Have_A_Berry.png",
+          "audioText": "May I have a berry?"
+        }
+      ],
+      "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+      "backgroundMotion": {
+        "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+        "imageWidth": 1672,
+        "imageHeight": 941,
+        "horizonY": 317,
+        "shoreY": 526,
+        "shipPivotX": 1468,
+        "shipPivotY": 323,
+        "oceanStrength": 3,
+        "oceanSpeed": 1,
+        "sparkle": 0,
+        "swell": 1,
+        "palmSway": 5,
+        "palmSpeed": 0.8,
+        "shipBob": 3,
+        "shipRock": 1.5,
+        "shipSpeed": 1
+      }
+    }
+  ]
+}

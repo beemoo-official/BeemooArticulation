@@ -255,10 +255,17 @@ final class CannonFireState {
         targetRise = 1
     }
 
-    /// Adult confirms the child said it: finish the fuse quickly and fire.
+    /// An R heard while a shot is still flying or the next target is rising: fire as soon as it's ready.
+    private var queuedShot = false
+
+    /// The child said R: finish the fuse quickly and fire. If the cannon is busy with the last shot,
+    /// remember it and fire the moment the next target is up (same feel as the coin game).
     func adultConfirm() {
-        guard phase == .aiming else { return }
-        quickLight = true
+        switch phase {
+        case .aiming: quickLight = true
+        case .loading, .finished: break
+        default: queuedShot = true
+        }
     }
 
     // MARK: Frame step
@@ -314,7 +321,8 @@ final class CannonFireState {
             if t >= 1 {
                 targetRise = 1
                 fuse = 0
-                quickLight = false
+                quickLight = queuedShot
+                queuedShot = false
                 set(.aiming)
             }
         }

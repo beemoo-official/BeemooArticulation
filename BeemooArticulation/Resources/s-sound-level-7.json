@@ -26,7 +26,7 @@
           "targetPosition": "final",
           "wordImage": "s-sound/words/final/BEEMOO_Final_S_01_Bus.png",
           "sentenceText": "I ride the *bus*.",
-          "sentenceImage": "s-sound/sentences/final/BEEMOO_Final_S_Sentence_01_I_Ride_The_Bus_No_Text.png",
+          "sentenceImage": "s-sound/sentences/final/BEEMOO_Final_S_Sentence_01_I_Ride_The_Bus.png",
           "audioText": "I ride the bus."
         },
         {
@@ -78,7 +78,7 @@
           "stimulusId": "S-FIN-07",
           "targetWord": "rice",
           "targetPosition": "final",
-          "wordImage": "s-sound/words/final/BEEMOO_Final_S_07_Rice_REVISED.png",
+          "wordImage": "s-sound/words/final/BEEMOO_Final_S_07_Rice.png",
           "sentenceText": "I eat *rice*.",
           "sentenceImage": "s-sound/sentences/final/BEEMOO_Final_S_Sentence_07_I_Eat_Rice.png",
           "audioText": "I eat rice."

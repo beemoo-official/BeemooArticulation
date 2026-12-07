@@ -42,7 +42,7 @@
           "stimulusId": "S-MED-03",
           "targetWord": "messy",
           "targetPosition": "medial",
-          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Messy_CLEAN.png",
+          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Messy.png",
           "sentenceText": "My room is *messy*.",
           "sentenceImage": "s-sound/sentences/medial/BEEMOO_Medial_S_Sentence_03_My_Room_Is_Messy.png",
           "audioText": "My room is messy."
@@ -60,7 +60,7 @@
           "stimulusId": "S-MED-05",
           "targetWord": "castle",
           "targetPosition": "medial",
-          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Castle_FINAL.png",
+          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Castle.png",
           "sentenceText": "I made a *castle*.",
           "sentenceImage": "s-sound/sentences/medial/BEEMOO_Medial_S_Sentence_05_I_Made_A_Castle.png",
           "audioText": "I made a castle."
@@ -69,7 +69,7 @@
           "stimulusId": "S-MED-06",
           "targetWord": "whistle",
           "targetPosition": "medial",
-          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Whistle_NEW.png",
+          "wordImage": "s-sound/words/medial/BEEMOO_Medial_S_Whistle.png",
           "sentenceText": "I blow the *whistle*.",
           "sentenceImage": "s-sound/sentences/medial/BEEMOO_Medial_S_Sentence_06_I_Blow_The_Whistle_Black_Girl.png",
           "audioText": "I blow the whistle."

@@ -54,7 +54,8 @@ struct DressPirateScreenView: View {
     @State private var poofCount = 0
     @State private var kidBounce = false
     @State private var busy = false
-    @State private var praiseDone = true
+    /// An R heard while the previous item was still flying in
+    @State private var queuedR = false
 
     @State private var phonemeDetector = PhonemeDetector()
     @State private var bubbleVM: NarratedBubbleVM?
@@ -217,23 +218,6 @@ struct DressPirateScreenView: View {
             .buttonStyle(.plain)
             .position(L.goCenter)
             .transition(.scale.combined(with: .opacity))
-        } else if phase == .playing {
-            Button { dressNext(byTap: true) } label: {
-                ZStack {
-                    Circle().fill(Color(hex: "E2393B"))
-                    Circle().stroke(Color.bmYellow, lineWidth: size * 0.07)
-                    Image(systemName: "mic.fill")
-                        .font(.system(size: size * 0.42, weight: .bold))
-                        .foregroundStyle(.white)
-                }
-                .frame(width: size, height: size)
-                .bmRaisedShadow()
-            }
-            .buttonStyle(.plain)
-            .disabled(busy)
-            .opacity(busy ? 0.6 : 1)
-            .accessibilityLabel("They said R: dress the pirate")
-            .position(L.micCenter)
         }
     }
 
@@ -244,21 +228,30 @@ struct DressPirateScreenView: View {
             showGo = false
             phase = .playing
         }
-        speak("Say *R*!") {}
-        listenForR()
+        // Start listening only after BEEMOO finishes "Say R!", so the mic doesn't hear his R.
+        speak("Say *R*!") { [self] in
+            guard phase == .playing else { return }
+            listenForR()
+        }
     }
 
     private func listenForR() {
         let targetIPA = PhonemeDetector.soundToPhoneme["r"] ?? "ɹ"
         phonemeDetector.startListening(for: targetIPA) { [self] in
-            dressNext(byTap: false)
+            // Same pattern as the coin game: act on the R, listen again 0.3 s later.
+            // An R heard while an item is still flying is saved and used the moment it lands.
+            if busy { queuedR = true } else { dressNext(byTap: false) }
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard phase == .playing else { return }
+                listenForR()
+            }
         }
     }
 
     private func dressNext(byTap: Bool) {
         guard phase == .playing, !busy, let config, dressed < config.items.count else { return }
         busy = true
-        phonemeDetector.stop()
         let index = dressed
 
         flightProgress = 0
@@ -293,19 +286,14 @@ struct DressPirateScreenView: View {
                 try? await Task.sleep(for: .milliseconds(400))
                 startCelebration()
             } else {
-                // Wait for the praise clip to finish before listening again, so the mic
-                // doesn't hear the R in "Great job" / "Super star" from the speaker.
-                praiseDone = false
-                praise.play { praiseDone = true }
-                var waited = 0
-                while !praiseDone && waited < 3500 {
-                    try? await Task.sleep(for: .milliseconds(50))
-                    waited += 50
-                }
-                try? await Task.sleep(for: .milliseconds(350))
+                // No spoken praise between items (like the coin game): the mic keeps listening,
+                // and a praise clip from the speaker would dress the next item by itself.
                 busy = false
                 guard phase == .playing else { return }
-                listenForR()
+                if queuedR {
+                    queuedR = false
+                    dressNext(byTap: false)
+                }
             }
         }
     }

@@ -1,0 +1,329 @@
+{
+  "activityId": "r-sound-level-1",
+  "version": 1,
+  "title": "Make the R Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "treasureCoins",
+      "concept": "R",
+      "text": "Make a growling *R* sound to reveal a coin!",
+      "treasureCoins": {
+        "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+        "backgroundMotion": {
+          "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+          "imageWidth": 1672,
+          "imageHeight": 941,
+          "horizonY": 317,
+          "shoreY": 526,
+          "shipPivotX": 1468,
+          "shipPivotY": 323,
+          "oceanStrength": 3,
+          "oceanSpeed": 1,
+          "sparkle": 0,
+          "swell": 1,
+          "palmSway": 5,
+          "palmSpeed": 0.8,
+          "shipBob": 3,
+          "shipRock": 1.5,
+          "shipSpeed": 1
+        },
+        "chestAsset": "r-sound/treasure/treasure_chest.png",
+        "slotAsset": "r-sound/treasure/coin_slot.png",
+        "chestImageWidth": 1402,
+        "chestImageHeight": 1122,
+        "coins": [
+          {
+            "id": "coin_1",
+            "asset": "r-sound/treasure/coin_ship.png",
+            "x": 0.2384,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_2",
+            "asset": "r-sound/treasure/coin_anchor.png",
+            "x": 0.4099,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_3",
+            "asset": "r-sound/treasure/coin_chest.png",
+            "x": 0.5815,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_4",
+            "asset": "r-sound/treasure/coin_palm.png",
+            "x": 0.753,
+            "y": 0.3585,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_5",
+            "asset": "r-sound/treasure/coin_parrot.png",
+            "x": 0.2384,
+            "y": 0.5925,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_6",
+            "asset": "r-sound/treasure/coin_wheel.png",
+            "x": 0.4099,
+            "y": 0.5925,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_7",
+            "asset": "r-sound/treasure/coin_compass.png",
+            "x": 0.5815,
+            "y": 0.5925,
+            "diameter": 0.1441
+          },
+          {
+            "id": "coin_8",
+            "asset": "r-sound/treasure/coin_skull.png",
+            "x": 0.753,
+            "y": 0.5925,
+            "diameter": 0.1441
+          }
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "cannonFire",
+      "concept": "R",
+      "cannonFire": {
+        "backgroundAsset": "r-sound/cannons/background_open_sea.png",
+        "deckAsset": "r-sound/cannons/deck.png",
+        "sceneWidth": 1670,
+        "sceneHeight": 941,
+        "horizonY": 281,
+        "railTopY": 485,
+        "cannonAsset": "r-sound/cannons/cannon.png",
+        "cannonWidth": 1101,
+        "cannonHeight": 1123,
+        "muzzleX": 975,
+        "muzzleY": 183,
+        "breechX": 450,
+        "breechY": 560,
+        "fusePath": [
+          [
+            308,
+            180
+          ],
+          [
+            375,
+            167
+          ],
+          [
+            417,
+            217
+          ],
+          [
+            447,
+            287
+          ]
+        ],
+        "ballAsset": "r-sound/cannons/cannonball.png",
+        "crateAsset": "r-sound/cannons/crate_empty.png",
+        "smokeAsset": "r-sound/cannons/smoke.png",
+        "flashAsset": "r-sound/cannons/flash.png",
+        "splashAsset": "r-sound/cannons/splash.png",
+        "splinterAsset": "r-sound/cannons/splinter.png",
+        "targets": [
+          "r-sound/cannons/target_barrel.png",
+          "r-sound/cannons/target_crate.png",
+          "r-sound/cannons/target_buoy.png",
+          "r-sound/cannons/target_boat.png",
+          "r-sound/cannons/target_flag.png"
+        ],
+        "shots": 10,
+        "fuseSeconds": 1.0,
+        "backgroundMotion": {
+          "maskAsset": "r-sound/cannons/motion_mask.png",
+          "imageWidth": 1672,
+          "imageHeight": 941,
+          "horizonY": 281,
+          "shoreY": 941,
+          "shipPivotX": 0,
+          "shipPivotY": 0,
+          "oceanStrength": 2.5,
+          "oceanSpeed": 0.9,
+          "sparkle": 0,
+          "swell": 0.8,
+          "palmSway": 2.0,
+          "palmSpeed": 0.8,
+          "shipBob": 0,
+          "shipRock": 0,
+          "shipSpeed": 0
+        },
+        "wheelContacts": [
+          [
+            140,
+            1078
+          ],
+          [
+            710,
+            1114
+          ],
+          [
+            940,
+            1019
+          ]
+        ],
+        "deckFloorY": 800
+      }
+    },
+    {
+      "n": 3,
+      "type": "dressPirate",
+      "concept": "R",
+      "text": "Make the growling *R* sound to dress the pirate!",
+      "dressPirate": {
+        "backgroundAsset": "r-sound/treasure/beach_background_v2.png",
+        "backgroundMotion": {
+          "maskAsset": "r-sound/treasure/beach_motion_mask_v2.png",
+          "imageWidth": 1672,
+          "imageHeight": 941,
+          "horizonY": 317,
+          "shoreY": 526,
+          "shipPivotX": 1468,
+          "shipPivotY": 323,
+          "oceanStrength": 3,
+          "oceanSpeed": 1,
+          "sparkle": 0,
+          "swell": 1,
+          "palmSway": 5,
+          "palmSpeed": 0.8,
+          "shipBob": 3,
+          "shipRock": 1.5,
+          "shipSpeed": 1
+        },
+        "scrollAsset": "r-sound/dress/scroll_panel.png",
+        "scrollImageWidth": 640,
+        "scrollImageHeight": 988,
+        "stageImageWidth": 473,
+        "stageImageHeight": 1125,
+        "stageAssets": [
+          "r-sound/dress/stage_00_base.png",
+          "r-sound/dress/stage_01_breeches.png",
+          "r-sound/dress/stage_02_shirt.png",
+          "r-sound/dress/stage_03_vest.png",
+          "r-sound/dress/stage_04_belt.png",
+          "r-sound/dress/stage_05_boots.png",
+          "r-sound/dress/stage_06_bandana.png",
+          "r-sound/dress/stage_07_hat.png",
+          "r-sound/dress/stage_08_eyepatch.png",
+          "r-sound/dress/stage_09_earring.png",
+          "r-sound/dress/stage_10_sword.png"
+        ],
+        "items": [
+          {
+            "id": "breeches",
+            "asset": "r-sound/dress/item_01_breeches.png",
+            "wornAsset": "r-sound/dress/worn_01_breeches.png",
+            "wornX": 0.1586,
+            "wornY": 0.5964,
+            "wornW": 0.6681,
+            "wornH": 0.2329
+          },
+          {
+            "id": "shirt",
+            "asset": "r-sound/dress/item_02_shirt.png",
+            "wornAsset": "r-sound/dress/worn_02_shirt.png",
+            "wornX": 0.055,
+            "wornY": 0.3956,
+            "wornW": 0.8837,
+            "wornH": 0.2329
+          },
+          {
+            "id": "vest",
+            "asset": "r-sound/dress/item_03_vest.png",
+            "wornAsset": "r-sound/dress/worn_03_vest.png",
+            "wornX": 0.2664,
+            "wornY": 0.3982,
+            "wornW": 0.4609,
+            "wornH": 0.2133
+          },
+          {
+            "id": "belt",
+            "asset": "r-sound/dress/item_04_belt.png",
+            "wornAsset": "r-sound/dress/worn_04_belt.png",
+            "wornX": 0.2981,
+            "wornY": 0.5493,
+            "wornW": 0.4123,
+            "wornH": 0.0853
+          },
+          {
+            "id": "boots",
+            "asset": "r-sound/dress/item_05_boots.png",
+            "wornAsset": "r-sound/dress/worn_05_boots.png",
+            "wornX": 0.0338,
+            "wornY": 0.776,
+            "wornW": 0.9197,
+            "wornH": 0.2133
+          },
+          {
+            "id": "bandana",
+            "asset": "r-sound/dress/item_06_bandana.png",
+            "wornAsset": "r-sound/dress/worn_06_bandana.png",
+            "wornX": 0.0803,
+            "wornY": 0.0924,
+            "wornW": 0.8943,
+            "wornH": 0.1929
+          },
+          {
+            "id": "hat",
+            "asset": "r-sound/dress/item_07_hat.png",
+            "wornAsset": "r-sound/dress/worn_07_hat.png",
+            "wornX": 0.0275,
+            "wornY": 0.0107,
+            "wornW": 0.9345,
+            "wornH": 0.2142
+          },
+          {
+            "id": "eyepatch",
+            "asset": "r-sound/dress/item_08_eyepatch.png",
+            "wornAsset": "r-sound/dress/worn_08_eyepatch.png",
+            "wornX": 0.3488,
+            "wornY": 0.0213,
+            "wornW": 0.4271,
+            "wornH": 0.2933
+          },
+          {
+            "id": "earring",
+            "asset": "r-sound/dress/item_09_earring.png",
+            "wornAsset": "r-sound/dress/worn_09_earring.png",
+            "wornX": 0.129,
+            "wornY": 0.3173,
+            "wornW": 0.1882,
+            "wornH": 0.0729
+          },
+          {
+            "id": "sword",
+            "asset": "r-sound/dress/item_10_sword.png",
+            "wornAsset": "r-sound/dress/worn_10_sword.png",
+            "wornX": 0.5518,
+            "wornY": 0.5058,
+            "wornW": 0.3319,
+            "wornH": 0.2622
+          }
+        ]
+      }
+    },
+    {
+      "n": 4,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

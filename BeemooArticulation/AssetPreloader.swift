@@ -109,8 +109,34 @@ final class AssetPreloader {
             paths.append(river.standAsset)
             paths.append(river.jumpAsset)
             paths.append(river.stoneAsset)
+            if let crouch = river.crouchAsset { paths.append(crouch) }
+            if let fall = river.fallAsset { paths.append(fall) }
+            if let chest = river.chest { paths.append(contentsOf: [chest.closedAsset, chest.openAsset]) }
+            if let motion = river.motion {
+                paths.append(motion.maskAsset)
+                paths.append(contentsOf: (motion.clouds ?? []).map(\.asset))
+            }
+        }
+        if let anchor = screen.anchorRaise {
+            paths.append(anchor.backgroundAsset)
+            paths.append(anchor.anchorAsset)
+            paths.append(contentsOf: (anchor.creatures ?? []).map(\.asset))
+            if let cheer = anchor.cheerAsset { paths.append(cheer) }
+            if let railing = anchor.railingAsset { paths.append(railing) }
+            if let wide = anchor.wideTopAsset { paths.append(wide) }
+        }
+        if let kraken = screen.kraken {
+            paths.append(contentsOf: [kraken.backgroundAsset, kraken.shipAsset, kraken.headAsset, kraken.headScaredAsset])
+            paths.append(contentsOf: kraken.tentacles.map(\.asset))
+            paths.append(contentsOf: kraken.headBlinkAssets ?? [])
+            paths.append(contentsOf: kraken.tentacles.compactMap(\.waterAsset))
+            if let w = kraken.headWaterAsset { paths.append(w) }
+            if let w = kraken.shipWaterAsset { paths.append(w) }
+            if let p = kraken.pirateAsset { paths.append(p) }
+            if let c = kraken.cheerAsset { paths.append(c) }
         }
         if let bg = screen.backgroundAsset { paths.append(bg) }
+        if let mascot = screen.mascotAsset { paths.append(mascot) }
         if let mask = screen.backgroundMotion?.maskAsset { paths.append(mask) }
         if let treasure = screen.treasureCoins {
             paths.append(treasure.backgroundAsset)
@@ -127,6 +153,7 @@ final class AssetPreloader {
             paths += d.items.map(\.wornAsset)
             if let mask = d.backgroundMotion?.maskAsset { paths.append(mask) }
         }
+        if let ls = screen.lightStars { paths.append(ls.backgroundAsset) }
         if let c = screen.cannonFire {
             paths += [c.backgroundAsset, c.deckAsset, c.cannonAsset, c.ballAsset, c.crateAsset,
                       c.smokeAsset, c.flashAsset, c.splashAsset, c.splinterAsset,

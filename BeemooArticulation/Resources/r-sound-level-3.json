@@ -1,0 +1,305 @@
+{
+  "activityId": "r-sound-level-3",
+  "version": 1,
+  "title": "Beginning R Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "R"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "riverHop",
+      "concept": "R",
+      "text": "Help the pirate hop to treasure island! Say the words!",
+      "mascotAsset": "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png",
+      "riverHop": {
+        "backgroundAsset": "r-sound/barrel-hop/sea_cove_background.png",
+        "standAsset": "r-sound/barrel-hop/pirate_stand.png",
+        "crouchAsset": "r-sound/barrel-hop/pirate_crouch.png",
+        "jumpAsset": "r-sound/barrel-hop/pirate_rise.png",
+        "fallAsset": "r-sound/barrel-hop/pirate_fall.png",
+        "stoneAsset": "r-sound/barrel-hop/barrel.png",
+        "backgroundWidth": 4469,
+        "backgroundHeight": 941,
+        "elephantHeight": 300,
+        "stoneWidth": 186,
+        "stoneLandingY": 0.135,
+        "waterlineOffset": 96,
+        "standAnchorX": 0.528,
+        "crouchAnchorX": 0.531,
+        "jumpAnchorX": 0.471,
+        "fallAnchorX": 0.561,
+        "riseFraction": 0.45,
+        "flightLean": 0.06,
+        "squashScale": 0.45,
+        "arcHeight": 130,
+        "cameraFeetY": 0.8,
+        "ripples": false,
+        "motion": {
+          "maskAsset": "r-sound/barrel-hop/sea_motion_mask.png",
+          "horizonY": 364,
+          "waterBottomY": 800,
+          "shipPivotX": 3375,
+          "shipPivotY": 372,
+          "oceanStrength": 3,
+          "oceanSpeed": 1,
+          "sparkle": 0,
+          "swell": 1,
+          "palmSway": 4,
+          "palmSpeed": 0.8,
+          "shipBob": 2.5,
+          "shipRock": 1.5,
+          "shipSpeed": 1,
+          "barrelBob": 2,
+          "cloudSpeed": 6,
+          "cloudLimitX": 3571,
+          "clouds": [
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_01.png",
+              "x": 966,
+              "y": 224,
+              "w": 240,
+              "h": 81
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_02.png",
+              "x": 1480,
+              "y": 229,
+              "w": 235,
+              "h": 68
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_03.png",
+              "x": 1697,
+              "y": 148,
+              "w": 241,
+              "h": 61
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_04.png",
+              "x": 1804,
+              "y": 282,
+              "w": 157,
+              "h": 39
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_05.png",
+              "x": 1959,
+              "y": 270,
+              "w": 122,
+              "h": 29
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_06.png",
+              "x": 1998,
+              "y": 40,
+              "w": 223,
+              "h": 62
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_07.png",
+              "x": 2078,
+              "y": 310,
+              "w": 39,
+              "h": 11
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_08.png",
+              "x": 2190,
+              "y": 294,
+              "w": 128,
+              "h": 29
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_09.png",
+              "x": 2307,
+              "y": 286,
+              "w": 126,
+              "h": 27
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_10.png",
+              "x": 2498,
+              "y": 285,
+              "w": 88,
+              "h": 23
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_11.png",
+              "x": 3018,
+              "y": 152,
+              "w": 227,
+              "h": 64
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_12.png",
+              "x": 3096,
+              "y": 275,
+              "w": 146,
+              "h": 41
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_13.png",
+              "x": 3253,
+              "y": 266,
+              "w": 89,
+              "h": 29
+            },
+            {
+              "asset": "r-sound/barrel-hop/clouds/cloud_14.png",
+              "x": 3334,
+              "y": 33,
+              "w": 201,
+              "h": 66
+            }
+          ]
+        },
+        "chest": {
+          "closedAsset": "r-sound/barrel-hop/chest_closed.png",
+          "openAsset": "r-sound/barrel-hop/chest_open.png",
+          "closed": {
+            "x": 3703.1,
+            "y": 437.5,
+            "w": 329.7,
+            "h": 174.3
+          },
+          "open": {
+            "x": 3698.0,
+            "y": 392.6,
+            "w": 363.4,
+            "h": 221.9
+          },
+          "baseX": 3915.0,
+          "baseY": 602.0,
+          "mouthX": 3915.0,
+          "mouthY": 480.5
+        },
+        "start": {
+          "x": 786,
+          "y": 656
+        },
+        "stones": [
+          {
+            "x": 1191,
+            "y": 694
+          },
+          {
+            "x": 1478,
+            "y": 688
+          },
+          {
+            "x": 1765,
+            "y": 694
+          },
+          {
+            "x": 2052,
+            "y": 688
+          },
+          {
+            "x": 2339,
+            "y": 694
+          },
+          {
+            "x": 2626,
+            "y": 688
+          },
+          {
+            "x": 2913,
+            "y": 694
+          },
+          {
+            "x": 3200,
+            "y": 688
+          },
+          {
+            "x": 3487,
+            "y": 694
+          }
+        ],
+        "end": {
+          "x": 3772,
+          "y": 592
+        }
+      },
+      "stimuli": [
+        {
+          "stimulusId": "R-INI-01",
+          "targetWord": "rabbit",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rabbit.png",
+          "audioText": "Say rabbit."
+        },
+        {
+          "stimulusId": "R-INI-02",
+          "targetWord": "rain",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rain.png",
+          "audioText": "Say rain."
+        },
+        {
+          "stimulusId": "R-INI-03",
+          "targetWord": "ring",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Ring.png",
+          "audioText": "Say ring."
+        },
+        {
+          "stimulusId": "R-INI-04",
+          "targetWord": "red",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Red.png",
+          "audioText": "Say red."
+        },
+        {
+          "stimulusId": "R-INI-05",
+          "targetWord": "rice",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rice.png",
+          "audioText": "Say rice."
+        },
+        {
+          "stimulusId": "R-INI-06",
+          "targetWord": "rat",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rat.png",
+          "audioText": "Say rat."
+        },
+        {
+          "stimulusId": "R-INI-07",
+          "targetWord": "read",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Read.png",
+          "audioText": "Say read."
+        },
+        {
+          "stimulusId": "R-INI-08",
+          "targetWord": "rake",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rake.png",
+          "audioText": "Say rake."
+        },
+        {
+          "stimulusId": "R-INI-09",
+          "targetWord": "rock",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Rock.png",
+          "audioText": "Say rock."
+        },
+        {
+          "stimulusId": "R-INI-10",
+          "targetWord": "ride",
+          "targetPosition": "initial",
+          "wordImage": "r-sound/words/initial/BEEMOO_Initial_R_Ride.png",
+          "audioText": "Say ride."
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "R"
+    }
+  ]
+}

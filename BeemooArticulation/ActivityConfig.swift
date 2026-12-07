@@ -52,14 +52,22 @@ struct ScreenConfig: Codable, Sendable, Identifiable {
     let dragToGoal: DragToGoalConfig?
     let monkeyClimb: MonkeyClimbConfig?
     let riverHop: RiverHopConfig?
+    let anchorRaise: AnchorRaiseConfig?
+    let kraken: KrakenConfig?
     let treasureCoins: TreasureCoinsConfig?
     let cannonFire: CannonFireConfig?
     let dressPirate: DressPirateConfig?
+    let lightStars: LightStarsConfig?
 
     /// Optional scene background for games that support it (e.g. the R sentence levels use the beach).
     /// Without it each game keeps its own default background.
     let backgroundAsset: String?
     let backgroundMotion: BeachMotionConfig?
+    /// Optional mascot image for games that support it (the R levels use pirate BEEMOO).
+    let mascotAsset: String?
+    /// Optional line BEEMOO says on an intro screen before this round (e.g. at the start of a new
+    /// stage in "Hear the R Sound"). Games that support it show their intro pose for it.
+    let introText: String?
 
     // soundDiscrimination (Level 2)
     let targetAsset: String?
@@ -97,9 +105,12 @@ enum ScreenType: String, Codable, Sendable {
     case flashcard
     case monkeyClimb
     case riverHop
+    case anchorRaise
+    case kraken
     case treasureCoins
     case cannonFire
     case dressPirate
+    case lightStars
 }
 
 // MARK: - Choice config

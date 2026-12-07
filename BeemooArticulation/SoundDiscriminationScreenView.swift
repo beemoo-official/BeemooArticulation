@@ -75,12 +75,19 @@ struct SoundDiscriminationScreenView: View {
                 }
             }
         }
-        .background { JungleBackground() }
+        .background {
+            if let bg = screen.backgroundAsset {
+                BeachMotionBackground(imageAsset: bg, motion: screen.backgroundMotion)
+                    .ignoresSafeArea()
+            } else {
+                JungleBackground()
+            }
+        }
         .onAppear {
             narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
             speakerTrack = VoiceClipNarrationTrack(apiClient: apiClient)
             shuffleAndReset()
-            if isFirstScreen {
+            if isFirstScreen || screen.introText != nil {
                 phase = .intro
                 startIntroNarration()
             } else {
@@ -97,7 +104,7 @@ struct SoundDiscriminationScreenView: View {
     // MARK: - BEEMOO mascot
 
     private func beemooMascot(_ layout: GameSceneLayout) -> some View {
-        RemoteImage(filename: "mascot/BEEMOO_02_Flying_Hovering.png")
+        RemoteImage(filename: screen.mascotAsset ?? "mascot/BEEMOO_02_Flying_Hovering.png")
             .scaledToFit()
             .frame(
                 width: beemooCentered ? layout.heroSize.width : layout.beemooSize,
@@ -272,7 +279,7 @@ struct SoundDiscriminationScreenView: View {
     // MARK: - Narration
 
     private func startIntroNarration() {
-        let text = "Let's listen for the *S* sound!"
+        let text = screen.introText ?? "Let's listen for the *\(screen.concept)* sound!"
         let vm = NarratedBubbleVM(markerText: text, narrationTrack: narrationTrack)
         vm.isNarrationOff = !settings.narrationEnabled
         self.bubbleVM = vm
@@ -290,7 +297,7 @@ struct SoundDiscriminationScreenView: View {
 
     private func startGameNarration() {
         guard settings.narrationEnabled else {
-            let text = screen.displayText ?? "Which one has the *S* sound?"
+            let text = screen.displayText ?? "Which one has the *\(screen.concept)* sound?"
             let vm = NarratedBubbleVM(markerText: text, narrationTrack: narrationTrack)
             vm.isNarrationOff = true
             self.bubbleVM = vm
@@ -300,7 +307,7 @@ struct SoundDiscriminationScreenView: View {
 
         // Just narrate the question word-by-word in the bubble
         Task {
-            let question = screen.displayText ?? "Which one has the *S* sound?"
+            let question = screen.displayText ?? "Which one has the *\(screen.concept)* sound?"
             let vm = NarratedBubbleVM(markerText: question, narrationTrack: narrationTrack)
             vm.isNarrationOff = false
             self.bubbleVM = vm
