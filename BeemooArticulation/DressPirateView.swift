@@ -16,6 +16,12 @@ struct DressPirateConfig: Codable, Sendable {
     /// stageAssets.count == items.count + 1
     let stageAssets: [String]
     let items: [Item]
+    /// Optional wording / color so other sounds can reuse this game (L: suit up the astronaut).
+    /// Without them it is the R pirate game.
+    let introText: String?
+    let promptText: String?
+    let celebrationText: String?
+    let buttonColor: String?
 
     struct Item: Codable, Sendable, Identifiable {
         let id: String
@@ -64,7 +70,9 @@ struct DressPirateScreenView: View {
     @State private var praise = PraisePlayer()
 
     private var config: DressPirateConfig? { screen.dressPirate }
-    private let beemooAsset = "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"
+    private var beemooAsset: String { screen.mascotAsset ?? "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png" }
+    private var soundId: String { screen.concept.lowercased() }
+    private var buttonColor: Color { Color(hex: config?.buttonColor ?? "E9503F") }
 
     private let flightDuration = 0.8
     private let fadeDuration = 0.25
@@ -90,9 +98,9 @@ struct DressPirateScreenView: View {
             }
         }
         .onAppear {
-            narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient, folder: "voice/r-sound")
+            narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient, folder: "voice/\(soundId)-sound")
             praise.configure(apiClient: apiClient)
-            speak("Make the growling *R* sound to dress the pirate!") {
+            speak(config?.introText ?? "Make the growling *R* sound to dress the pirate!") {
                 withAnimation(.spring(duration: 0.35)) { showGo = true }
             }
         }
@@ -212,7 +220,7 @@ struct DressPirateScreenView: View {
                     .font(.baloo2(size * 0.42))
                     .foregroundStyle(.white)
                     .frame(width: size * 1.8, height: size * 0.8)
-                    .background(Capsule().fill(Color(hex: "E9503F")))
+                    .background(Capsule().fill(buttonColor))
                     .bmRaisedShadow()
             }
             .buttonStyle(.plain)
@@ -229,14 +237,14 @@ struct DressPirateScreenView: View {
             phase = .playing
         }
         // Start listening only after BEEMOO finishes "Say R!", so the mic doesn't hear his R.
-        speak("Say *R*!") { [self] in
+        speak(config?.promptText ?? "Say *R*!") { [self] in
             guard phase == .playing else { return }
             listenForR()
         }
     }
 
     private func listenForR() {
-        let targetIPA = PhonemeDetector.soundToPhoneme["r"] ?? "ɹ"
+        let targetIPA = PhonemeDetector.soundToPhoneme[soundId] ?? "ɹ"
         phonemeDetector.startListening(for: targetIPA) { [self] in
             // Same pattern as the coin game: act on the R, listen again 0.3 s later.
             // An R heard while an item is still flying is saved and used the moment it lands.
@@ -307,7 +315,7 @@ struct DressPirateScreenView: View {
             try? await Task.sleep(for: .milliseconds(900))
             withAnimation(.spring(duration: 0.3)) { kidBounce = false }
         }
-        speak("Arrr! You dressed the pirate!") {
+        speak(config?.celebrationText ?? "Arrr! You dressed the pirate!") {
             Task {
                 try? await Task.sleep(for: .milliseconds(1200))
                 onAdvance()

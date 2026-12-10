@@ -17,8 +17,8 @@ final class APIClient {
         self.baseURL = URL(string: "http://localhost:8000")!
         self.mediaBaseURL = URL(string: "http://localhost:8000/media/")!
         #else
-        self.baseURL = URL(string: "http://192.168.5.16:8000")!
-        self.mediaBaseURL = URL(string: "http://192.168.5.16:8000/media/")!
+        self.baseURL = URL(string: "http://192.168.99.141:8000")!
+        self.mediaBaseURL = URL(string: "http://192.168.99.141:8000/media/")!
         #endif
     }
 

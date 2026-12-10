@@ -58,6 +58,8 @@ struct ScreenConfig: Codable, Sendable, Identifiable {
     let cannonFire: CannonFireConfig?
     let dressPirate: DressPirateConfig?
     let lightStars: LightStarsConfig?
+    let rocketLaunch: RocketLaunchConfig?
+    let spaceWords: SpaceWordsConfig?
 
     /// Optional scene background for games that support it (e.g. the R sentence levels use the beach).
     /// Without it each game keeps its own default background.
@@ -111,6 +113,8 @@ enum ScreenType: String, Codable, Sendable {
     case cannonFire
     case dressPirate
     case lightStars
+    case rocketLaunch
+    case spaceWords
 }
 
 // MARK: - Choice config

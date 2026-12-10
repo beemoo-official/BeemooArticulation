@@ -76,6 +76,162 @@
     },
     {
       "n": 2,
+      "type": "rocketLaunch",
+      "concept": "L",
+      "text": "Say the *L* sound to launch the rocket!",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "rocketLaunch": {
+        "backgroundAsset": "l-sound/space/space_background.png",
+        "rocketAsset": "l-sound/rocket/rocket.png",
+        "rocketImageWidth": 899,
+        "rocketImageHeight": 1448,
+        "padAsset": "l-sound/rocket/launch_pad.png",
+        "padImageWidth": 1411,
+        "padImageHeight": 771,
+        "padSurfaceY": 0.27,
+        "nozzleWidth": 0.45,
+        "rocketHues": [
+          0,
+          210,
+          130,
+          280,
+          40,
+          180,
+          320,
+          90,
+          250,
+          20
+        ],
+        "introText": "Say the *L* sound to launch the rocket!",
+        "celebrationText": "Blast off! You launched all the rockets!"
+      }
+    },
+    {
+      "n": 3,
+      "type": "dressPirate",
+      "concept": "L",
+      "text": "Say the *L* sound to suit up the astronaut!",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "dressPirate": {
+        "backgroundAsset": "l-sound/space/space_background.png",
+        "scrollAsset": "l-sound/suit/equipment_panel.png",
+        "scrollImageWidth": 640,
+        "scrollImageHeight": 1105,
+        "stageImageWidth": 607,
+        "stageImageHeight": 1427,
+        "stageAssets": [
+          "l-sound/suit/stage_00.png",
+          "l-sound/suit/stage_01.png",
+          "l-sound/suit/stage_02.png",
+          "l-sound/suit/stage_03.png",
+          "l-sound/suit/stage_04.png",
+          "l-sound/suit/stage_05.png",
+          "l-sound/suit/stage_06.png",
+          "l-sound/suit/stage_07.png",
+          "l-sound/suit/stage_08.png",
+          "l-sound/suit/stage_09.png",
+          "l-sound/suit/stage_10.png"
+        ],
+        "items": [
+          {
+            "id": "pants",
+            "asset": "l-sound/suit/item_01_pants.png",
+            "wornAsset": "l-sound/suit/worn_01_pants.png",
+            "wornX": 0.1351,
+            "wornY": 0.562,
+            "wornW": 0.7117,
+            "wornH": 0.3581
+          },
+          {
+            "id": "top",
+            "asset": "l-sound/suit/item_02_top.png",
+            "wornAsset": "l-sound/suit/worn_02_top.png",
+            "wornX": 0.0362,
+            "wornY": 0.3427,
+            "wornW": 0.9193,
+            "wornH": 0.2292
+          },
+          {
+            "id": "boots",
+            "asset": "l-sound/suit/item_03_boots.png",
+            "wornAsset": "l-sound/suit/worn_03_boots.png",
+            "wornX": 0.0165,
+            "wornY": 0.8381,
+            "wornW": 0.9539,
+            "wornH": 0.1556
+          },
+          {
+            "id": "gloves",
+            "asset": "l-sound/suit/item_04_gloves.png",
+            "wornAsset": "l-sound/suit/worn_04_gloves.png",
+            "wornX": 0.1236,
+            "wornY": 0.4968,
+            "wornW": 0.7611,
+            "wornH": 0.1086
+          },
+          {
+            "id": "belt",
+            "asset": "l-sound/suit/item_05_belt.png",
+            "wornAsset": "l-sound/suit/worn_05_belt.png",
+            "wornX": 0.3048,
+            "wornY": 0.5487,
+            "wornW": 0.4168,
+            "wornH": 0.0792
+          },
+          {
+            "id": "panel",
+            "asset": "l-sound/suit/item_06_panel.png",
+            "wornAsset": "l-sound/suit/worn_06_panel.png",
+            "wornX": 0.3839,
+            "wornY": 0.4268,
+            "wornW": 0.2636,
+            "wornH": 0.0869
+          },
+          {
+            "id": "backpack",
+            "asset": "l-sound/suit/item_07_backpack.png",
+            "wornAsset": "l-sound/suit/worn_07_backpack.png",
+            "wornX": 0.1499,
+            "wornY": 0.3364,
+            "wornW": 0.6623,
+            "wornH": 0.192
+          },
+          {
+            "id": "patch",
+            "asset": "l-sound/suit/item_08_patch.png",
+            "wornAsset": "l-sound/suit/worn_08_patch.png",
+            "wornX": 0.7496,
+            "wornY": 0.4078,
+            "wornW": 0.1532,
+            "wornH": 0.0624
+          },
+          {
+            "id": "wristcomputer",
+            "asset": "l-sound/suit/item_09_wristcomputer.png",
+            "wornAsset": "l-sound/suit/worn_09_wristcomputer.png",
+            "wornX": 0.0774,
+            "wornY": 0.473,
+            "wornW": 0.2306,
+            "wornH": 0.0869
+          },
+          {
+            "id": "helmet",
+            "asset": "l-sound/suit/item_10_helmet.png",
+            "wornAsset": "l-sound/suit/worn_10_helmet.png",
+            "wornX": 0.0099,
+            "wornY": 0.0049,
+            "wornW": 0.9654,
+            "wornH": 0.398
+          }
+        ],
+        "introText": "Say the *L* sound to suit up the astronaut!",
+        "promptText": "Say *L*!",
+        "celebrationText": "You suited up the astronaut! Ready for space!",
+        "buttonColor": "1E9BE0"
+      }
+    },
+    {
+      "n": 4,
       "type": "celebration",
       "concept": "L"
     }

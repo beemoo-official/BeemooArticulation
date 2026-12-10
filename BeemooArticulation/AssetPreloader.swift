@@ -147,13 +147,20 @@ final class AssetPreloader {
         }
         if let d = screen.dressPirate {
             paths += [d.backgroundAsset, d.scrollAsset,
-                      "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"]
+                      screen.mascotAsset ?? "r-sound/pirate/BEEMOO_R_Sail_to_Treasure_Island_Pirate_Beemoo.png"]
             paths += d.stageAssets
             paths += d.items.map(\.asset)
             paths += d.items.map(\.wornAsset)
             if let mask = d.backgroundMotion?.maskAsset { paths.append(mask) }
         }
         if let ls = screen.lightStars { paths.append(ls.backgroundAsset) }
+        if let sw = screen.spaceWords {
+            paths.append(sw.backgroundAsset)
+            paths += [sw.alienAsset, sw.alienOpenAsset, sw.alienChewAsset, sw.bowlAsset, sw.bowlFrontAsset,
+                      sw.shipAsset, sw.hopperAsset, sw.goalPlanetAsset].compactMap { $0 }
+            paths += (sw.snackAssets ?? []) + (sw.asteroidAssets ?? []) + (sw.planetAssets ?? [])
+        }
+        if let rl = screen.rocketLaunch { paths += [rl.backgroundAsset, rl.rocketAsset, rl.padAsset] }
         if let c = screen.cannonFire {
             paths += [c.backgroundAsset, c.deckAsset, c.cannonAsset, c.ballAsset, c.crateAsset,
                       c.smokeAsset, c.flashAsset, c.splashAsset, c.splinterAsset,
