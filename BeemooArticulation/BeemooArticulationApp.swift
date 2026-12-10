@@ -50,20 +50,12 @@ struct BeemooArticulationApp: App {
     }
 
     private func checkBackend() async -> Bool {
-        let url = apiClient.baseURL
         for attempt in 0..<5 {
             if attempt > 0 {
                 loadingStatus = "Connecting to server (attempt \(attempt + 1))..."
                 try? await Task.sleep(for: .milliseconds(1000))
             }
-            do {
-                let (_, response) = try await URLSession.shared.data(from: url)
-                if let http = response as? HTTPURLResponse, http.statusCode < 500 {
-                    return true
-                }
-            } catch {
-                continue
-            }
+            if await apiClient.findServer() { return true }
         }
         return false
     }

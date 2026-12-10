@@ -54,6 +54,7 @@ struct CannonFireScreenView: View {
             praise.configure(apiClient: apiClient)
         }
         .onDisappear {
+            bubbleVM?.cancel()
             frameDriver.stop()
             phonemeDetector.stop()
             narrationTrack.stop()
@@ -395,6 +396,7 @@ struct CannonFireScreenView: View {
         vm.startNarration()
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             done()

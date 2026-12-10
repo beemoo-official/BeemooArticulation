@@ -1,0 +1,110 @@
+{
+  "activityId": "l-sound-level-4",
+  "version": 1,
+  "title": "Final L Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "spaceWords",
+      "concept": "L",
+      "text": "Asteroids ahead! Say the words to blast them away!",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "L-FIN-01",
+          "targetWord": "ball",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Ball.png",
+          "audioText": "Say ball."
+        },
+        {
+          "stimulusId": "L-FIN-02",
+          "targetWord": "bell",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Bell.png",
+          "audioText": "Say bell."
+        },
+        {
+          "stimulusId": "L-FIN-03",
+          "targetWord": "doll",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Doll.png",
+          "audioText": "Say doll."
+        },
+        {
+          "stimulusId": "L-FIN-04",
+          "targetWord": "shell",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Shell.png",
+          "audioText": "Say shell."
+        },
+        {
+          "stimulusId": "L-FIN-05",
+          "targetWord": "nail",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Nail.png",
+          "audioText": "Say nail."
+        },
+        {
+          "stimulusId": "L-FIN-06",
+          "targetWord": "tail",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Tail.png",
+          "audioText": "Say tail."
+        },
+        {
+          "stimulusId": "L-FIN-07",
+          "targetWord": "mail",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Mail.png",
+          "audioText": "Say mail."
+        },
+        {
+          "stimulusId": "L-FIN-08",
+          "targetWord": "wheel",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Wheel.png",
+          "audioText": "Say wheel."
+        },
+        {
+          "stimulusId": "L-FIN-09",
+          "targetWord": "seal",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Seal.png",
+          "audioText": "Say seal."
+        },
+        {
+          "stimulusId": "L-FIN-10",
+          "targetWord": "pail",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Pail.png",
+          "audioText": "Say pail."
+        }
+      ],
+      "spaceWords": {
+        "kind": "asteroidBlast",
+        "backgroundAsset": "l-sound/games/deep_space_tile.jpg",
+        "startButtonText": "Blast off!",
+        "shipAsset": "l-sound/games/spaceship.png",
+        "shipAspect": 1.562,
+        "shipMuzzleX": 0.995,
+        "shipMuzzleY": 0.62,
+        "asteroidAssets": [
+          "l-sound/games/asteroid_1.png",
+          "l-sound/games/asteroid_2.png",
+          "l-sound/games/asteroid_3.png"
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "L"
+    }
+  ]
+}

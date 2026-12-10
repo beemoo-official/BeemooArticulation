@@ -65,6 +65,10 @@ final class NarratedBubbleVM {
     var revealedCount: Int = 0
     var narrationFinished: Bool = false
     var isNarrationOff: Bool = false
+    /// Set when the screen showing this bubble closes. Anything waiting for the line to finish stops
+    /// waiting (and does NOT run its follow-up), instead of polling forever and keeping the closed
+    /// screen alive. See BEEMOO Memory Management Plan, fix 4.
+    private(set) var isCancelled: Bool = false
 
     init(markerText: String, narrationTrack: NarrationTrack) {
         self.markerText = markerText
@@ -96,6 +100,12 @@ final class NarratedBubbleVM {
             self.revealedCount = self.tokens.count
             self.narrationFinished = true
         })
+    }
+
+    /// The screen is closing: stop speaking and release anyone waiting on this line.
+    func cancel() {
+        isCancelled = true
+        narrationTrack.stop()
     }
 
     func revealAll() {

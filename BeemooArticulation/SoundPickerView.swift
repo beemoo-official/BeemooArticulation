@@ -4,6 +4,7 @@ import SwiftUI
 /// (S → the jungle trail). Sounds that aren't built yet wiggle and say "Coming soon!".
 struct SoundPickerView: View {
     @Binding var path: NavigationPath
+    @Environment(\.openRoadMap) private var openRoadMap
 
     @Environment(SProgressStore.self) private var sProgress
     @State private var wiggling: String?
@@ -67,9 +68,9 @@ struct SoundPickerView: View {
     private func open(_ sound: SpeechSound) {
         if sound.isLive {
             switch sound.id {
-            case "s": path.append(Route.sPracticeHome)
-            case "r": path.append(Route.rPracticeHome)
-            case "l": path.append(Route.lPracticeHome)
+            case "s": openRoadMap(.sPracticeHome)
+            case "r": openRoadMap(.rPracticeHome)
+            case "l": openRoadMap(.lPracticeHome)
             default: break
             }
             return

@@ -72,6 +72,8 @@ struct SpaceWordsScreenView: View {
     /// Steps the scene has completed, and when the current step started animating
     @State private var step = 0
     @State private var reactStart: Date?
+    /// When the current step's target (e.g. the next asteroid) started coming in
+    @State private var stepStartedAt: Date?
     @State private var finishedAt: Date?
     @State private var start = Date()
 
@@ -152,7 +154,13 @@ struct SpaceWordsScreenView: View {
             }
         }
         .background {
-            if let bg = config?.backgroundAsset {
+            if config?.kind == "asteroidBlast", let bg = config?.backgroundAsset {
+                // Flying: the starfield scrolls past (mirrored tiles, so there is no seam)
+                TimelineView(.animation(paused: reduceMotion)) { context in
+                    ScrollingSpaceBackground(asset: bg, offset: travel(at: context.date))
+                }
+                .ignoresSafeArea()
+            } else if let bg = config?.backgroundAsset {
                 BeachMotionBackground(imageAsset: bg, motion: nil, anchorY: CGFloat(config?.backgroundAnchorY ?? 0.5))
                     .ignoresSafeArea()
             } else {
@@ -167,6 +175,7 @@ struct SpaceWordsScreenView: View {
             startIntroNarration()
         }
         .onDisappear {
+            bubbleVM?.cancel()
             narrationTrack.stop()
             praise.stop()
             wordRecognizer.stop()
@@ -188,11 +197,30 @@ struct SpaceWordsScreenView: View {
                            finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
         case "asteroidBlast":
             AsteroidBlastScene(config: config, region: region, size: size, step: step, total: total, k: k, t: t,
+                               sinceStep: stepStartedAt.map { now.timeIntervalSince($0) },
+                               travel: travel(at: now),
                                finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
         default:
             PlanetHopScene(config: config, region: region, step: step, total: total, k: k, t: t,
                            finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
         }
+    }
+
+    /// How far the ship has flown (points), for the scrolling space layers: a slow cruise, a burst of speed
+    /// after each asteroid is cleared, and a big boost as it blasts off at the end.
+    private func travel(at now: Date) -> CGFloat {
+        let t = now.timeIntervalSince(start)
+        var d = 22 * t
+        let perBlast = 160.0
+        d += Double(step) * perBlast
+        if let rs = reactStart {
+            let k = min(1, now.timeIntervalSince(rs) / reactDuration)
+            d += perBlast * smooth(seg(k, 0.25, 1))
+        }
+        if let f = finishedAt.map({ now.timeIntervalSince($0) }) {
+            d += 900 * pow(f, 2)
+        }
+        return CGFloat(d)
     }
 
     // MARK: - BEEMOO
@@ -212,7 +240,7 @@ struct SpaceWordsScreenView: View {
     private func listenForCurrentWord() {
         guard phase == .playing, let word = currentStimulus?.targetWord else { return }
         awaitingWord = true
-        wordRecognizer.listen(for: word) { handleCorrect() }
+        wordRecognizer.listen(for: word, alsoAccept: currentStimulus?.alsoAccept ?? []) { handleCorrect() }
     }
 
     private var isFinalStep: Bool { currentStimulusIndex + 1 >= stimuli.count }
@@ -248,6 +276,7 @@ struct SpaceWordsScreenView: View {
                 sfxPlayer.play("sfx/popEffect.mp3", from: apiClient)
                 finish()
             } else {
+                stepStartedAt = Date()
                 currentStimulusIndex += 1
                 trialId = UUID()
                 listenForCurrentWord()
@@ -286,6 +315,7 @@ struct SpaceWordsScreenView: View {
         vm.startNarration()
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             withAnimation(.spring(duration: 0.35)) { showActionButton = true }
@@ -297,6 +327,7 @@ struct SpaceWordsScreenView: View {
             phase = .playing
             showActionButton = false
         }
+        stepStartedAt = Date()
         let vm = NarratedBubbleVM(markerText: "Say the word!", narrationTrack: narrationTrack)
         vm.isNarrationOff = !settings.narrationEnabled
         bubbleVM = vm
@@ -304,6 +335,7 @@ struct SpaceWordsScreenView: View {
         Task {
             try? await Task.sleep(for: .milliseconds(1500))
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             listenForCurrentWord()
@@ -494,6 +526,53 @@ private struct FeedAlienScene: View {
 
 // MARK: - Asteroid Blast
 
+/// The space background, scrolling right to left. The picture is made to repeat seamlessly (its left and
+/// right edges blend into each other), so copies are simply laid side by side. Each copy is snapped to whole
+/// pixels and overlaps the next by one point, so no hairline ever shows where two copies meet.
+/// The picture is decoded once and drawn twice per frame.
+private struct ScrollingSpaceBackground: View {
+    let asset: String
+    let offset: CGFloat
+
+    @Environment(APIClient.self) private var apiClient
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: UIImage?
+
+    var body: some View {
+        Canvas { ctx, size in
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: "0B1033")))
+            guard let image, image.size.height > 0 else { return }
+            let h = size.height
+            let w = (h * image.size.width / image.size.height * displayScale).rounded() / displayScale
+            guard w > 1 else { return }
+            let resolved = ctx.resolve(Image(uiImage: image))
+            let shift = offset.truncatingRemainder(dividingBy: w)
+            var x = (-shift * displayScale).rounded() / displayScale
+            while x < size.width {
+                ctx.draw(resolved, in: CGRect(x: x, y: 0, width: w + 1, height: h))
+                x += w
+            }
+        }
+        .task(id: asset) { await load() }
+    }
+
+    private func load() async {
+        if let cached = ImageCache.shared.image(for: asset) { image = cached; return }
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(500 * attempt)) }
+            guard let (data, response) = try? await URLSession.shared.data(from: apiClient.mediaURL(for: asset)),
+                  let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let img = UIImage(data: data) else { continue }
+            ImageCache.shared.store(img, for: asset)
+            image = img
+            return
+        }
+    }
+}
+
+/// Beemoo's ship flies through space (the background scrolls past). One asteroid at a time tumbles in
+/// from the right and hovers in front of the ship; each word zaps it into chunks and sparkles and the ship
+/// speeds on. After the last one the ship blasts off out of the screen.
 private struct AsteroidBlastScene: View {
     let config: SpaceWordsConfig
     let region: CGRect
@@ -502,89 +581,100 @@ private struct AsteroidBlastScene: View {
     let total: Int
     let k: Double?
     let t: Double
+    /// Seconds since the current asteroid started coming in (nil before the game starts)
+    let sinceStep: Double?
+    let travel: CGFloat
     let finished: Double?
     let reduceMotion: Bool
 
     private var rocks: [String] { config.asteroidAssets ?? [] }
+    private let arriveTime = 1.5
+
+    // Ship: big, left of center, with room for its engine flame clear of the word card
+    private var shipW: CGFloat { min(region.width * 0.46, region.height * 0.8) }
+    private var shipH: CGFloat { shipW / CGFloat(config.shipAspect ?? 1.56) }
+    private var rockSize: CGFloat { min(region.height * 0.42, region.width * 0.34) }
+    /// Where the asteroid stops to hover
+    private var hoverPoint: CGPoint {
+        CGPoint(x: region.minX + region.width * 0.78, y: region.midY - region.height * 0.04)
+    }
 
     var body: some View {
-        let shipW = min(region.width * 0.42, region.height * 0.62)
-        let shipH = shipW / CGFloat(config.shipAspect ?? 1.56)
-        let bob = CGFloat(reduceMotion ? 0 : sin(t * 1.8) * 4)
-        var shipX = region.minX + shipW * 0.5
-        let shipY = region.midY + region.height * 0.05 + bob
         let kk = k ?? 0
-        // Recoil when the laser fires
+        let bob = CGFloat(reduceMotion ? 0 : sin(t * 1.8) * 5)
         let recoil = k != nil ? CGFloat(sin(seg(kk, 0, 0.2) * .pi)) * shipW * 0.03 : 0
-        shipX -= recoil
-        // Finale: the ship blasts off to the right
-        var flyOff: CGFloat = 0
-        if let f = finished {
-            flyOff = CGFloat(pow(max(0, f - 0.4), 2)) * size.width * 0.9
-        }
-        let muzzle = CGPoint(x: shipX - shipW / 2 + shipW * CGFloat(config.shipMuzzleX ?? 0.99) + flyOff,
-                             y: shipY - shipH / 2 + shipH * CGFloat(config.shipMuzzleY ?? 0.57))
-
-        // Asteroid queue: the target sits ahead of the ship, the rest drift further out
-        let targetX = region.minX + region.width * 0.72
-        let rockBase = min(region.height * 0.3, region.width * 0.26)
-        let slide = k != nil ? smooth(seg(kk, 0.45, 1)) : 0
+        // Finale: a short wind-up, then the ship blasts off out of the right of the screen
+        let fin = finished ?? 0
+        let windUp = finished != nil ? CGFloat(sin(min(1, fin / 0.35) * .pi)) * shipW * 0.04 : 0
+        let blast = finished != nil ? CGFloat(pow(max(0, fin - 0.35), 2)) * size.width * 1.6 : 0
+        let shipPos = CGPoint(x: region.minX + shipW * 0.74 - recoil - windUp + blast,
+                              y: region.midY + region.height * 0.06 + bob - blast * 0.08)
+        let shipScale: CGFloat = 1
+        let muzzle = CGPoint(x: shipPos.x - shipW / 2 + shipW * CGFloat(config.shipMuzzleX ?? 0.99),
+                             y: shipPos.y - shipH / 2 + shipH * CGFloat(config.shipMuzzleY ?? 0.62))
+        let rock = asteroidPosition()
         let hit = k != nil ? seg(kk, 0.18, 0.75) : 0
 
         return ZStack(alignment: .topLeading) {
-            // Remaining asteroids (furthest first so nearer ones draw on top)
-            ForEach((0..<min(4, max(0, total - step))).reversed(), id: \.self) { q in
-                let idx = step + q
-                // q = 0 is the current target; it explodes, the rest move up one place
-                let place = Double(q) - (q > 0 ? slide : 0)
-                let scale = CGFloat(1 - 0.18 * place)
-                let x = targetX + CGFloat(place) * region.width * 0.2
-                let wobble = CGFloat(sin(t * 0.9 + Double(idx))) * region.height * 0.03
-                let y = region.midY + (CGFloat(noise(idx, 2)) - 0.5) * region.height * 0.35 * CGFloat(min(1, place)) + wobble
-                let spin = t * (8 + 10 * noise(idx, 7)) + 360 * noise(idx, 1)
-                if !(q == 0 && k != nil && hit > 0) {
-                    RemoteImage(filename: rocks.isEmpty ? "" : rocks[idx % rocks.count])
+            // Scenery: small dim asteroids drifting by far away (never targets)
+            ForEach(0..<3, id: \.self) { i in
+                let span = size.width + 200
+                let x = size.width + 100 - ((travel * 1.6 + CGFloat(i) * span / 3).truncatingRemainder(dividingBy: span))
+                let y = size.height * CGFloat(0.15 + 0.3 * noise(i, 8) + (i == 1 ? 0.5 : 0))
+                if !rocks.isEmpty {
+                    RemoteImage(filename: rocks[i % rocks.count])
                         .scaledToFit()
-                        .frame(width: rockBase * scale, height: rockBase * scale)
-                        .rotationEffect(.degrees(spin))
-                        .opacity(place > 3 ? 0 : 1)
+                        .frame(width: rockSize * 0.22, height: rockSize * 0.22)
+                        .rotationEffect(.degrees(t * 12 + Double(i) * 80))
+                        .opacity(0.5)
                         .position(x: x, y: y)
                 }
             }
 
-            // Target burst: chunks of the rock fly apart and fade, with sparkles
-            if k != nil, hit > 0, !rocks.isEmpty {
-                let target = CGPoint(x: targetX, y: region.midY + CGFloat(sin(t * 0.9 + Double(step))) * region.height * 0.03)
-                ForEach(0..<7, id: \.self) { i in
-                    let ang = Double(i) / 7 * 2 * .pi + noise(step, i)
-                    let d = rockBase * CGFloat(0.15 + 1.1 * (1 - pow(1 - hit, 2)))
-                    RemoteImage(filename: rocks[(step + i) % rocks.count])
-                        .scaledToFit()
-                        .frame(width: rockBase * 0.32, height: rockBase * 0.32)
-                        .rotationEffect(.degrees(hit * 400 * (i % 2 == 0 ? 1 : -1)))
-                        .opacity(1 - hit)
-                        .position(x: target.x + cos(ang) * d, y: target.y + sin(ang) * d)
-                }
-                Sparkles(center: target, radius: rockBase * 1.1, k: hit, count: 16,
-                         colors: [Color(hex: "FFF2A8"), Color(hex: "9BE6FF"), Color(hex: "FF9ED2")])
-                    .frame(width: size.width, height: size.height)
-                // impact flash
-                Circle()
-                    .fill(RadialGradient(colors: [.white, Color(hex: "9BE6FF").opacity(0.6), .clear],
-                                         center: .center, startRadius: 0, endRadius: rockBase * 0.7))
-                    .frame(width: rockBase * 1.4, height: rockBase * 1.4)
-                    .opacity(1 - seg(kk, 0.18, 0.4))
-                    .position(target)
+            // Near layer: passing stars and speed streaks, faster than the background
+            Canvas { ctx, sz in
+                drawSpaceDust(ctx: ctx, size: sz)
+            }
+            .frame(width: size.width, height: size.height)
+
+            // The current asteroid: tumbles in, hovers, bursts when hit
+            if let rock, !rocks.isEmpty, step < total, !(k != nil && hit > 0) {
+                RemoteImage(filename: rocks[step % rocks.count])
+                    .scaledToFit()
+                    .frame(width: rockSize, height: rockSize)
+                    .rotationEffect(.degrees(rockSpin))
+                    .position(rock)
             }
 
-            // Laser beam from the ship's nose to the target
-            if k != nil, kk < 0.3 {
+            if k != nil, hit > 0, let rock, !rocks.isEmpty {
+                ForEach(0..<8, id: \.self) { i in
+                    let ang = Double(i) / 8 * 2 * .pi + noise(step, i)
+                    let d = rockSize * CGFloat(0.12 + 1.0 * (1 - pow(1 - hit, 2)))
+                    RemoteImage(filename: rocks[(step + i) % rocks.count])
+                        .scaledToFit()
+                        .frame(width: rockSize * 0.28, height: rockSize * 0.28)
+                        .rotationEffect(.degrees(hit * 420 * (i % 2 == 0 ? 1 : -1)))
+                        .opacity(1 - hit)
+                        .position(x: rock.x + cos(ang) * d - CGFloat(hit) * rockSize * 0.4, y: rock.y + sin(ang) * d)
+                }
+                Sparkles(center: rock, radius: rockSize * 1.1, k: hit, count: 18,
+                         colors: [Color(hex: "FFF2A8"), Color(hex: "9BE6FF"), Color(hex: "FF9ED2")])
+                    .frame(width: size.width, height: size.height)
+                Circle()
+                    .fill(RadialGradient(colors: [.white, Color(hex: "9BE6FF").opacity(0.6), .clear],
+                                         center: .center, startRadius: 0, endRadius: rockSize * 0.7))
+                    .frame(width: rockSize * 1.4, height: rockSize * 1.4)
+                    .opacity(1 - seg(kk, 0.18, 0.4))
+                    .position(rock)
+            }
+
+            // Laser beam from the ship's nose to the asteroid
+            if k != nil, kk < 0.3, let rock {
                 let a = 1 - seg(kk, 0.15, 0.3)
-                let target = CGPoint(x: targetX, y: region.midY)
                 Canvas { ctx, _ in
                     var p = Path()
                     p.move(to: muzzle)
-                    p.addLine(to: target)
+                    p.addLine(to: rock)
                     ctx.drawLayer { g in
                         g.addFilter(.blur(radius: 6))
                         g.stroke(p, with: .color(Color(hex: "FF4FD8").opacity(0.9 * a)), lineWidth: 14)
@@ -595,28 +685,70 @@ private struct AsteroidBlastScene: View {
                 .frame(width: size.width, height: size.height)
             }
 
-            // Engine glow and the ship
+            // Engine flame (behind the ship) and the ship
             Canvas { ctx, _ in
-                let engine = CGPoint(x: shipX - shipW * 0.5 + shipW * 0.04 + flyOff, y: shipY + shipH * 0.06)
-                let flick = 1 + 0.15 * sin(t * 31)
-                let len = shipW * CGFloat(finished != nil ? 0.5 : 0.16) * CGFloat(flick)
+                let boost = 1 + (k != nil ? 0.8 * sin(seg(kk, 0.2, 1) * .pi) : 0) + (finished != nil ? 1.5 : 0)
+                let engine = CGPoint(x: shipPos.x - shipW * shipScale * 0.46, y: shipPos.y + shipH * shipScale * 0.06)
+                let flick = 1 + 0.15 * sin(t * 31) + 0.07 * sin(t * 53)
+                let len = shipW * shipScale * 0.2 * CGFloat(flick * boost)
+                let half = shipH * shipScale * 0.13
                 var p = Path()
-                p.move(to: CGPoint(x: engine.x, y: engine.y - shipH * 0.12))
-                p.addQuadCurve(to: CGPoint(x: engine.x - len, y: engine.y), control: CGPoint(x: engine.x - len * 0.5, y: engine.y - shipH * 0.14))
-                p.addQuadCurve(to: CGPoint(x: engine.x, y: engine.y + shipH * 0.12), control: CGPoint(x: engine.x - len * 0.5, y: engine.y + shipH * 0.14))
+                p.move(to: CGPoint(x: engine.x, y: engine.y - half))
+                p.addQuadCurve(to: CGPoint(x: engine.x - len, y: engine.y), control: CGPoint(x: engine.x - len * 0.5, y: engine.y - half * 1.1))
+                p.addQuadCurve(to: CGPoint(x: engine.x, y: engine.y + half), control: CGPoint(x: engine.x - len * 0.5, y: engine.y + half * 1.1))
                 p.closeSubpath()
                 ctx.drawLayer { g in
-                    g.addFilter(.blur(radius: 5))
+                    g.addFilter(.blur(radius: 6))
                     g.fill(p, with: .color(Color(hex: "4FC3FF").opacity(0.8)))
                 }
-                ctx.fill(p, with: .color(Color(hex: "BDEBFF").opacity(0.9)))
+                ctx.fill(p, with: .color(Color(hex: "BDEBFF").opacity(0.95)))
             }
             .frame(width: size.width, height: size.height)
 
             RemoteImage(filename: config.shipAsset ?? "")
                 .scaledToFit()
                 .frame(width: shipW, height: shipH)
-                .position(x: shipX + flyOff, y: shipY)
+                .scaleEffect(shipScale)
+                .position(shipPos)
+        }
+    }
+
+    /// The current asteroid: flies in from off the right edge, then hovers with a gentle bob
+    private func asteroidPosition() -> CGPoint? {
+        guard let since = sinceStep, step < total, finished == nil else { return nil }
+        let a = smooth(min(1, since / arriveTime))
+        let ease = 1 - pow(1 - a, 2)
+        let startX = size.width + rockSize
+        let hover = hoverPoint
+        let wob = reduceMotion ? 0 : CGFloat(sin(t * 1.2 + Double(step))) * region.height * 0.025
+        return CGPoint(x: startX + (hover.x - startX) * CGFloat(ease),
+                       y: hover.y - region.height * 0.12 * CGFloat(1 - ease) + wob)
+    }
+
+    private var rockSpin: Double {
+        t * (14 + 10 * noise(step, 7)) + 360 * noise(step, 1)
+    }
+
+    /// Small stars and faint speed streaks rushing past, faster than the background (parallax)
+    private func drawSpaceDust(ctx: GraphicsContext, size sz: CGSize) {
+        let span = sz.width + 40
+        for i in 0..<36 {
+            let speed = 2.5 + 2.0 * noise(i, 2)
+            let x = sz.width + 20 - (travel * CGFloat(speed) + CGFloat(noise(i, 3)) * span).truncatingRemainder(dividingBy: span)
+            let y = CGFloat(noise(i, 4)) * sz.height
+            let r = CGFloat(0.8 + 1.6 * noise(i, 5))
+            ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                     with: .color(.white.opacity(0.45 + 0.4 * noise(i, 6))))
+        }
+        for i in 0..<10 {
+            let speed = 6.0 + 3.0 * noise(i, 12)
+            let x = sz.width + 60 - (travel * CGFloat(speed) + CGFloat(noise(i, 13)) * (span + 120)).truncatingRemainder(dividingBy: span + 120)
+            let y = CGFloat(noise(i, 14)) * sz.height
+            let len = CGFloat(30 + 50 * noise(i, 15))
+            var p = Path()
+            p.move(to: CGPoint(x: x, y: y))
+            p.addLine(to: CGPoint(x: x + len, y: y))
+            ctx.stroke(p, with: .color(.white.opacity(0.18)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
         }
     }
 }

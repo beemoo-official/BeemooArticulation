@@ -83,6 +83,7 @@ struct SoundModelingScreenView: View {
             }
         }
         .onDisappear {
+            bubbleVM?.cancel()
             narrationTrack.stop()
             phonemeDetector.stop()
         }
@@ -290,6 +291,7 @@ struct SoundModelingScreenView: View {
 
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             withAnimation(.spring(duration: 0.35)) {
@@ -315,6 +317,7 @@ struct SoundModelingScreenView: View {
 
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             withAnimation(.spring(duration: 0.35)) {

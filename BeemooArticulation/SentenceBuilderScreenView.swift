@@ -86,7 +86,7 @@ struct SentenceBuilderScreenView: View {
             narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
             startTrial()
         }
-        .onDisappear { narrationTrack.stop() }
+        .onDisappear { bubbleVM?.cancel(); narrationTrack.stop() }
     }
 
     // MARK: - BEEMOO + bubble
@@ -483,10 +483,10 @@ struct SentenceBuilderScreenView: View {
         vm.startNarration()
         guard let then else { return }
         Task {
-            while bubbleVM === vm && !vm.narrationFinished {
+            while bubbleVM === vm && !vm.narrationFinished && !vm.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            if bubbleVM === vm { then() }
+            if bubbleVM === vm && !vm.isCancelled { then() }
         }
     }
 }

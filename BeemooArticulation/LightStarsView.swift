@@ -108,6 +108,7 @@ struct LightStarsScreenView: View {
             }
         }
         .onDisappear {
+            bubbleVM?.cancel()
             narrationTrack.stop()
             phonemeDetector.stop()
         }
@@ -311,6 +312,7 @@ struct LightStarsScreenView: View {
         vm.startNarration()
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             then()

@@ -14,7 +14,7 @@ final class PhonemeDetector {
     /// In continuous mode, true while the target phoneme is actively being heard right now
     private(set) var isPhonemeActive = false
 
-    private var model: MLModel?
+    // The speech model itself is shared app-wide: PhonemeModelStore.shared (loaded once).
     private var engine: AVAudioEngine?
     private var targetPhoneme = ""
     private var onDetected: (() -> Void)?
@@ -59,8 +59,7 @@ final class PhonemeDetector {
         self.onDetected = onDetected
         detected = false
 
-        if model == nil { loadModel() }
-        guard model != nil else {
+        guard PhonemeModelStore.shared.model() != nil else {
             print("❌ PhonemeDetector: no model loaded, cannot listen")
             return
         }
@@ -140,8 +139,11 @@ final class PhonemeDetector {
             isListening = true
             print("✅ PhonemeDetector: audio engine started, listening...")
 
-            checkTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-                guard let self, self.isListening else { return }
+            checkTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
+                // A detector freed without stop() leaves no timer ticking forever
+                guard let self else { timer.invalidate(); return }
+                guard self.isListening else { return }
+                PhonemeModelStore.shared.markInUse()
                 let bufferSamples = self.audioBuffer.count
                 let bufferSeconds = Double(bufferSamples) / self.sampleRate
                 if bufferSamples > Int(self.sampleRate * 0.2) {
@@ -222,7 +224,7 @@ final class PhonemeDetector {
     /// Runs on the main actor every 0.25 s, but only gathers the audio; the heavy model run happens
     /// off the main thread so animations keep drawing smoothly while the mic is listening.
     private func runInference() {
-        guard let model, !detected, !inferenceInFlight else { return }
+        guard !detected, !inferenceInFlight, let model = PhonemeModelStore.shared.model() else { return }
 
         // Use the last 1.5 seconds — enough context for the model to classify,
         // but short enough to be responsive to what the child just said
@@ -251,12 +253,15 @@ final class PhonemeDetector {
             vocab: vocab
         )
         inferenceInFlight = true
+        PhonemeModelStore.shared.runStarted()
         let token = inferenceToken
         nonisolated(unsafe) let backgroundModel = model
 
         Task.detached(priority: .userInitiated) { [weak self] in
             let result = PhonemeDetector.analyze(model: backgroundModel, job: job)
             await MainActor.run {
+                // Count the run as finished even if this screen has already gone away
+                PhonemeModelStore.shared.runFinished()
                 guard let self else { return }
                 self.inferenceInFlight = false
                 guard token == self.inferenceToken, self.isListening, !self.detected, let result else { return }
@@ -290,8 +295,9 @@ final class PhonemeDetector {
                 .update(from: src.baseAddress!, count: job.inputLength)
         }
 
+        // The model is shared by every detector: only one prediction runs on it at a time.
         guard let features = try? MLDictionaryFeatureProvider(dictionary: ["audio": mlArray]),
-              let prediction = try? model.prediction(from: features) else {
+              let prediction = PhonemeModelStore.predictionLock.withLock({ try? model.prediction(from: features) }) else {
             print("❌ PhonemeDetector: model prediction failed")
             return nil
         }
@@ -401,26 +407,7 @@ final class PhonemeDetector {
         }
     }
 
-    // MARK: - Model loading
-
-    private func loadModel() {
-        guard let url = Bundle.main.url(forResource: "PhonemeCTC", withExtension: "mlmodelc") else {
-            print("❌ PhonemeDetector: PhonemeCTC.mlmodelc not found in bundle")
-            return
-        }
-        do {
-            let config = MLModelConfiguration()
-            // CPU only: on a real iPhone, `.all` sends the model to the Neural Engine/GPU, whose
-            // compiler rejects one of its transpose layers ("axes in perm tensor must be unique")
-            // and the first prediction crashes the app. The simulator always runs on CPU, which is
-            // why this never showed up there. The model is small, so CPU keeps up easily.
-            config.computeUnits = .cpuOnly
-            model = try MLModel(contentsOf: url, configuration: config)
-            print("✅ PhonemeDetector: model loaded from \(url.lastPathComponent)")
-        } catch {
-            print("❌ PhonemeDetector: failed to load model: \(error)")
-        }
-    }
+    // MARK: - Vocab
 
     private func loadVocab() {
         guard let url = Bundle.main.url(forResource: "phoneme_vocab", withExtension: "json"),

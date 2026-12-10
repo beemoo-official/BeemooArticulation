@@ -20,28 +20,40 @@
           "targetWord": "ball",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Ball.png",
-          "audioText": "Say ball."
+          "audioText": "Say ball.",
+          "alsoAccept": [
+            "bawl"
+          ]
         },
         {
           "stimulusId": "L-FIN-02",
           "targetWord": "bell",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Bell.png",
-          "audioText": "Say bell."
+          "audioText": "Say bell.",
+          "alsoAccept": [
+            "belle"
+          ]
         },
         {
           "stimulusId": "L-FIN-03",
           "targetWord": "doll",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Doll.png",
-          "audioText": "Say doll."
+          "audioText": "Say doll.",
+          "alsoAccept": [
+            "dahl"
+          ]
         },
         {
           "stimulusId": "L-FIN-04",
           "targetWord": "shell",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Shell.png",
-          "audioText": "Say shell."
+          "audioText": "Say shell.",
+          "alsoAccept": [
+            "she'll"
+          ]
         },
         {
           "stimulusId": "L-FIN-05",
@@ -55,21 +67,30 @@
           "targetWord": "tail",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Tail.png",
-          "audioText": "Say tail."
+          "audioText": "Say tail.",
+          "alsoAccept": [
+            "tale"
+          ]
         },
         {
           "stimulusId": "L-FIN-07",
           "targetWord": "mail",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Mail.png",
-          "audioText": "Say mail."
+          "audioText": "Say mail.",
+          "alsoAccept": [
+            "male"
+          ]
         },
         {
           "stimulusId": "L-FIN-08",
           "targetWord": "wheel",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Wheel.png",
-          "audioText": "Say wheel."
+          "audioText": "Say wheel.",
+          "alsoAccept": [
+            "we'll"
+          ]
         },
         {
           "stimulusId": "L-FIN-09",
@@ -83,12 +104,15 @@
           "targetWord": "pail",
           "targetPosition": "final",
           "wordImage": "l-sound/words/final/BEEMOO_Final_L_Pail.png",
-          "audioText": "Say pail."
+          "audioText": "Say pail.",
+          "alsoAccept": [
+            "pale"
+          ]
         }
       ],
       "spaceWords": {
         "kind": "asteroidBlast",
-        "backgroundAsset": "l-sound/games/deep_space_background.png",
+        "backgroundAsset": "l-sound/games/deep_space_tile.jpg",
         "startButtonText": "Blast off!",
         "shipAsset": "l-sound/games/spaceship.png",
         "shipAspect": 1.562,

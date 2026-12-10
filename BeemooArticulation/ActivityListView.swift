@@ -3,6 +3,7 @@ import SwiftUI
 struct ActivityListView: View {
     let umbrellaKey: String
     @Binding var path: NavigationPath
+    @Environment(\.openRoadMap) private var openRoadMap
     @Environment(APIClient.self) private var apiClient
     @Environment(TrialLogger.self) private var trialLogger
     @Environment(RunnerSettings.self) private var runnerSettings
@@ -78,7 +79,7 @@ struct ActivityListView: View {
                         guard activity.isLive else { return }
 
                         if activity.id == "s-sound-practice" {
-                            path.append(Route.sPracticeHome)
+                            openRoadMap(.sPracticeHome)
                             return
                         }
 

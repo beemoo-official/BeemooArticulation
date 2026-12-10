@@ -38,7 +38,7 @@ struct ReceptiveScreenView: View {
             shuffleAndReset()
             startNarration()
         }
-        .onDisappear { narrationTrack.stop() }
+        .onDisappear { bubbleVM?.cancel(); narrationTrack.stop() }
     }
 
     // MARK: - Choice panels
@@ -111,6 +111,7 @@ struct ReceptiveScreenView: View {
         // Watch for narration end
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             choicesEnabled = true

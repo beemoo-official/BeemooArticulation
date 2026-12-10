@@ -9,18 +9,47 @@ struct ContentView: View {
     @State private var rewardsPath = NavigationPath()
     @State private var parentsPath = NavigationPath()
 
+    /// The road map (S, R or L practice home) on screen, if any. Maps are shown in a layer above the
+    /// tabs AND the tab bar, sliding in from the right like a push, so the tab bar is simply covered —
+    /// nothing underneath moves or resizes.
+    @State private var roadMap: Route?
+
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                homeTab.opacity(selectedTab == .home ? 1 : 0)
-                progressTab.opacity(selectedTab == .progress ? 1 : 0)
-                rewardsTab.opacity(selectedTab == .rewards ? 1 : 0)
-                parentsTab.opacity(selectedTab == .parents ? 1 : 0)
+        ZStack {
+            VStack(spacing: 0) {
+                ZStack {
+                    homeTab.opacity(selectedTab == .home ? 1 : 0)
+                    progressTab.opacity(selectedTab == .progress ? 1 : 0)
+                    rewardsTab.opacity(selectedTab == .rewards ? 1 : 0)
+                    parentsTab.opacity(selectedTab == .parents ? 1 : 0)
+                }
+
+                BMTabBar(selected: $selectedTab)
             }
 
-            BMTabBar(selected: $selectedTab)
+            if let roadMap {
+                roadMapView(roadMap)
+                    .transition(.move(edge: .trailing))
+                    .zIndex(1)
+            }
         }
         .ignoresSafeArea(.keyboard)
+        .environment(\.openRoadMap, OpenRoadMapAction { route in
+            withAnimation(Self.pushAnimation) { roadMap = route }
+        })
+    }
+
+    private static let pushAnimation = Animation.easeInOut(duration: 0.35)
+
+    @ViewBuilder
+    private func roadMapView(_ route: Route) -> some View {
+        let close = { withAnimation(Self.pushAnimation) { roadMap = nil } }
+        switch route {
+        case .sPracticeHome: SoundMapView(onDismiss: close)
+        case .rPracticeHome: PirateMapView(onDismiss: close)
+        case .lPracticeHome: SpaceMapView(onDismiss: close)
+        default: EmptyView()
+        }
     }
 
     // MARK: - Tab content
@@ -38,21 +67,6 @@ struct ContentView: View {
                     case .umbrella(let key):
                         ActivityListView(umbrellaKey: key, path: $homePath)
                             .toolbar(.hidden)
-                    case .sPracticeHome:
-                        SoundMapView {
-                            homePath.removeLast()
-                        }
-                        .toolbar(.hidden)
-                    case .rPracticeHome:
-                        PirateMapView {
-                            homePath.removeLast()
-                        }
-                        .toolbar(.hidden)
-                    case .lPracticeHome:
-                        SpaceMapView {
-                            homePath.removeLast()
-                        }
-                        .toolbar(.hidden)
                     default:
                         Text("Coming soon")
                     }
@@ -89,6 +103,18 @@ struct ContentView: View {
                 }
         }
         .tint(.bmNavy)
+    }
+}
+
+/// Opens a road map over the whole screen (tab bar included). Provided by ContentView.
+struct OpenRoadMapAction {
+    let open: (Route) -> Void
+    func callAsFunction(_ route: Route) { open(route) }
+}
+
+extension EnvironmentValues {
+    @Entry var openRoadMap = OpenRoadMapAction { route in
+        print("⚠️ openRoadMap(\(route)) called outside ContentView — nothing to show it in")
     }
 }
 

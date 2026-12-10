@@ -41,7 +41,10 @@
           "targetWord": "ladder",
           "targetPosition": "initial",
           "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Ladder.png",
-          "audioText": "Say ladder."
+          "audioText": "Say ladder.",
+          "alsoAccept": [
+            "latter"
+          ]
         },
         {
           "stimulusId": "L-INI-05",
@@ -62,7 +65,10 @@
           "targetWord": "lamb",
           "targetPosition": "initial",
           "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lamb.png",
-          "audioText": "Say lamb."
+          "audioText": "Say lamb.",
+          "alsoAccept": [
+            "lam"
+          ]
         },
         {
           "stimulusId": "L-INI-08",

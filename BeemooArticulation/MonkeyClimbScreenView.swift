@@ -101,6 +101,7 @@ struct MonkeyClimbScreenView: View {
             startIntroNarration()
         }
         .onDisappear {
+            bubbleVM?.cancel()
             narrationTrack.stop()
             praise.stop()
             wordRecognizer.stop()
@@ -299,6 +300,7 @@ struct MonkeyClimbScreenView: View {
         vm.startNarration()
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             withAnimation(.spring(duration: 0.35)) { showActionButton = true }
@@ -319,6 +321,7 @@ struct MonkeyClimbScreenView: View {
         Task {
             try? await Task.sleep(for: .milliseconds(1500))
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             listenForCurrentWord()

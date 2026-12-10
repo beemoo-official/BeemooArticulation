@@ -96,6 +96,7 @@ struct SoundDiscriminationScreenView: View {
             }
         }
         .onDisappear {
+            bubbleVM?.cancel()
             narrationTrack.stop()
             speakerTrack.stop()
         }
@@ -287,6 +288,7 @@ struct SoundDiscriminationScreenView: View {
 
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             withAnimation(.spring(duration: 0.35)) {
@@ -314,6 +316,7 @@ struct SoundDiscriminationScreenView: View {
             vm.startNarration()
 
             while !(self.bubbleVM?.narrationFinished ?? true) {
+                if self.bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             choicesEnabled = true
@@ -329,6 +332,7 @@ struct SoundDiscriminationScreenView: View {
 
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             withAnimation(.spring(duration: 0.35)) {

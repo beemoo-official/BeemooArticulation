@@ -105,6 +105,7 @@ struct DressPirateScreenView: View {
             }
         }
         .onDisappear {
+            bubbleVM?.cancel()
             phonemeDetector.stop()
             narrationTrack.stop()
             praise.stop()
@@ -330,6 +331,7 @@ struct DressPirateScreenView: View {
         vm.startNarration()
         Task {
             while !(bubbleVM?.narrationFinished ?? true) {
+                if bubbleVM?.isCancelled == true { return }   // screen closed: stop waiting
                 try? await Task.sleep(for: .milliseconds(50))
             }
             done()

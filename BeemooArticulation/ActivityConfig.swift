@@ -140,6 +140,9 @@ struct StimulusConfig: Codable, Sendable, Identifiable {
     let sentenceText: String?
     let sentenceImage: String?
     let audioText: String?       // text for TTS or audio filename
+    /// Optional sound-alike spellings speech recognition may write the word as (e.g. "mail" → "male").
+    /// Missing in most level files, which is fine: then only the target word is accepted.
+    var alsoAccept: [String]? = nil
 
     var id: String { stimulusId }
 
