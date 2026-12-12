@@ -65,6 +65,28 @@ final class BackgroundMusicPlayer {
 
     init(volume: Float = 0.35) {
         self.volume = volume
+        Self.live.add(self)
+    }
+
+    // MARK: Ducking while the mic listens
+    // Music from the phone's own speaker leaks into the mic and blurs short words, so while a word game
+    // is listening, every playing track drops to a quarter of its volume, and comes back afterwards.
+
+    private static var micListening = false
+    private static let live = NSHashTable<BackgroundMusicPlayer>.weakObjects()
+
+    /// Called by WordRecognizer when the mic starts / stops listening
+    static func setMicListening(_ on: Bool) {
+        guard on != micListening else { return }
+        micListening = on
+        for p in live.allObjects { p.applyVolume(fade: on ? 0.25 : 0.6) }
+    }
+
+    private var currentVolume: Float { Self.micListening ? volume * 0.25 : volume }
+
+    private func applyVolume(fade: TimeInterval) {
+        guard wantsToPlay, let player else { return }
+        player.setVolume(currentVolume, fadeDuration: fade)
     }
 
     private static let enabledKey = "beemoo.musicEnabled"
@@ -89,7 +111,7 @@ final class BackgroundMusicPlayer {
             player.volume = 0
             player.prepareToPlay()
             player.play()
-            player.setVolume(self.volume, fadeDuration: 1.0)
+            player.setVolume(self.currentVolume, fadeDuration: 1.0)
             self.player = player
         }
     }

@@ -134,6 +134,16 @@ final class WordRecognizer {
 
                 let analyzer = SpeechAnalyzer(modules: [transcriber])
 
+                // Tell Apple which word we expect (plus its sound-alikes), so a lone "olive" is weighed
+                // toward "olive" instead of any word or name in English ("Ali"). Not fatal if refused.
+                do {
+                    let context = AnalysisContext()
+                    context.contextualStrings[.general] = self.accepted
+                    try await analyzer.setContext(context)
+                } catch {
+                    print("🎤 WordRecognizer: couldn't set the expected word, listening without it (\(error.localizedDescription))")
+                }
+
                 // Set up audio engine. (No voice processing / echo cancellation: on this setup its mic unit
                 // fails with "auou/vpio render err -1" and delivers no audio at all.)
                 step = "starting the microphone"
@@ -211,6 +221,7 @@ final class WordRecognizer {
                 self.analyzer = analyzer
                 self.inputContinuation = continuation
                 self.isListening = true
+                BackgroundMusicPlayer.setMicListening(true)   // music down while the mic listens
                 self.consecutiveFailures = 0
 
                 // Feed audio to analyzer and consume results
@@ -220,10 +231,13 @@ final class WordRecognizer {
                 step = "listening"
                 for try await result in transcriber.results {
                     guard token == self.session else { break }
+                    // Apple's top guess plus its other candidate transcripts: the right word is often 2nd or 3rd
                     let text = String(result.text.characters)
-                    let matched = self.accepted.contains { Self.transcript(text, contains: $0) }
+                    let candidates = [text] + result.alternatives.map { String($0.characters) }.filter { $0 != text }
+                    let matched = candidates.contains { heard in self.accepted.contains { Self.transcript(heard, contains: $0) } }
                     if !text.isEmpty {
-                        print("🎤 WordRecognizer: heard \"\(text)\" (want \"\(self.target)\") → \(matched ? "match" : "no match")")
+                        let others = candidates.dropFirst().map { "\"\($0)\"" }.joined(separator: ", ")
+                        print("🎤 WordRecognizer: heard \"\(text)\"\(others.isEmpty ? "" : " (also: \(others))") (want \"\(self.target)\") → \(matched ? "match" : "no match")")
                         self.lastHeard = text
                     }
                     if matched {
@@ -269,6 +283,7 @@ final class WordRecognizer {
             Task { await analyzer.cancelAndFinishNow() }
         }
         analyzer = nil
+        if isListening { BackgroundMusicPlayer.setMicListening(false) }   // music back up
         isListening = false
         level = 0
     }

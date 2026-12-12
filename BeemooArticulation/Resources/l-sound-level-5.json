@@ -12,7 +12,7 @@
       "n": 1,
       "type": "spaceWords",
       "concept": "L",
-      "text": "Let's hop to the golden planet! Say the words to jump!",
+      "text": "We landed! Drive the rover and collect snacks for the alien!",
       "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
       "stimuli": [
         {
@@ -87,19 +87,28 @@
         }
       ],
       "spaceWords": {
-        "kind": "planetHop",
+        "kind": "moonRover",
         "backgroundAsset": "l-sound/games/deep_space_background.png",
-        "startButtonText": "Let's hop!",
-        "hopperAsset": "l-sound/suit/stage_10.png",
-        "hopperAspect": 0.4254,
-        "planetAssets": [
-          "l-sound/games/planet_green.png",
-          "l-sound/games/planet_desert.png",
-          "l-sound/games/planet_ice.png",
-          "l-sound/games/planet_candy.png",
-          "l-sound/games/planet_crystal.png"
+        "startButtonText": "Let's drive!",
+        "roverAsset": "l-sound/games/moon_rover_v2.png",
+        "roverAspect": 1.248,
+        "snackAssets": [
+          "l-sound/games/snack_star_cookie.png",
+          "l-sound/games/snack_moon_cheese.png",
+          "l-sound/games/snack_donut.png",
+          "l-sound/games/snack_berry.png",
+          "l-sound/games/snack_popsicle.png",
+          "l-sound/games/snack_planet_candy.png"
         ],
-        "goalPlanetAsset": "l-sound/games/planet_goal.png"
+        "roverWheelAsset": "l-sound/games/moon_rover_wheel_v2.png",
+        "roverBasketFrontAsset": "l-sound/games/moon_rover_basket_front.png",
+        "craneArmAssets": [
+          "l-sound/games/crane_arm_left.png",
+          "l-sound/games/crane_arm_mid.png",
+          "l-sound/games/crane_arm_right.png"
+        ],
+        "craneClawOpenAsset": "l-sound/games/crane_claw_open.png",
+        "craneClawClosedAsset": "l-sound/games/crane_claw_closed.png"
       }
     },
     {

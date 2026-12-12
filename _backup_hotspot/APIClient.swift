@@ -1,0 +1,72 @@
+import SwiftUI
+
+@Observable
+final class APIClient {
+    var catalog: Catalog
+    var childName: String = "Emma"
+    var activitiesCompletedToday: Int = 0
+
+    /// Base URL for the Django backend. On a real device it is chosen at launch by `findServer()`
+    /// from the candidates below, so switching Wi-Fi networks doesn't need a code change.
+    private(set) var baseURL: URL
+    private(set) var mediaBaseURL: URL
+
+    /// Where the backend can be on a real device, tried in this order (after the last one that worked):
+    /// the Mac's Bonjour name (works on any Wi-Fi that lets devices see each other, whatever its IP),
+    /// then the last fixed address that was used.
+    static let deviceServerHosts = ["Anthonys-MacBook-Pro.local", "192.168.99.141"]
+    private static let port = 8000
+    private static let lastHostKey = "beemoo.lastServerHost"
+
+    init() {
+        self.catalog = SeedData.loadCatalog()
+        #if targetEnvironment(simulator)
+        let host = "localhost"
+        #else
+        let host = UserDefaults.standard.string(forKey: Self.lastHostKey) ?? Self.deviceServerHosts[0]
+        #endif
+        self.baseURL = Self.base(for: host)
+        self.mediaBaseURL = Self.base(for: host).appendingPathComponent("media/")
+    }
+
+    private static func base(for host: String) -> URL {
+        URL(string: "http://\(host):\(port)")!
+    }
+
+    /// Hosts to try, the last one that worked first, no duplicates.
+    var serverCandidates: [String] {
+        #if targetEnvironment(simulator)
+        return ["localhost"]
+        #else
+        let last = UserDefaults.standard.string(forKey: Self.lastHostKey)
+        var out: [String] = []
+        for h in [last].compactMap({ $0 }) + Self.deviceServerHosts where !out.contains(h) { out.append(h) }
+        return out
+        #endif
+    }
+
+    /// Tries each candidate host once (short timeout). On success, points the app at that host,
+    /// remembers it for next launch and returns true.
+    func findServer() async -> Bool {
+        for host in serverCandidates {
+            let url = Self.base(for: host)
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 4
+            if let (_, response) = try? await URLSession.shared.data(for: request),
+               let http = response as? HTTPURLResponse, http.statusCode < 500 {
+                baseURL = url
+                mediaBaseURL = url.appendingPathComponent("media/")
+                UserDefaults.standard.set(host, forKey: Self.lastHostKey)
+                print("✅ APIClient: backend found at \(url.absoluteString)")
+                return true
+            }
+            print("⚠️ APIClient: no backend at \(url.absoluteString)")
+        }
+        return false
+    }
+
+    /// Full URL for a media asset path (e.g. "sfx/popEffect.mp3" or "mascot/BEEMOO_04_Smiling_Happy.png").
+    func mediaURL(for path: String) -> URL {
+        mediaBaseURL.appendingPathComponent(path)
+    }
+}

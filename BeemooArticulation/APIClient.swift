@@ -62,7 +62,45 @@ final class APIClient {
             }
             print("⚠️ APIClient: no backend at \(url.absoluteString)")
         }
+        #if !targetEnvironment(simulator)
+        // Personal Hotspot: an iPhone hotspot always gives its devices an address in 172.20.10.2–14,
+        // and hotspots often block the Mac's .local name. Try that whole range at once (only reached
+        // when the usual hosts above all failed, so normal launches aren't slowed down).
+        if let host = await Self.firstReachable(Self.hotspotHosts) {
+            let url = Self.base(for: host)
+            baseURL = url
+            mediaBaseURL = url.appendingPathComponent("media/")
+            UserDefaults.standard.set(host, forKey: Self.lastHostKey)
+            print("✅ APIClient: backend found on Personal Hotspot at \(url.absoluteString)")
+            return true
+        }
+        print("⚠️ APIClient: no backend on the Personal Hotspot range either")
+        #endif
         return false
+    }
+
+    private static let hotspotHosts = (2...14).map { "172.20.10.\($0)" }
+
+    /// Probes all hosts in parallel (short timeout) and returns the first that answers.
+    private static func firstReachable(_ hosts: [String]) async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            for host in hosts {
+                group.addTask {
+                    var request = URLRequest(url: URL(string: "http://\(host):8000")!)
+                    request.timeoutInterval = 2
+                    guard let (_, response) = try? await URLSession.shared.data(for: request),
+                          let http = response as? HTTPURLResponse, http.statusCode < 500 else { return nil }
+                    return host
+                }
+            }
+            for await found in group {
+                if let found {
+                    group.cancelAll()
+                    return found
+                }
+            }
+            return nil
+        }
     }
 
     /// Full URL for a media asset path (e.g. "sfx/popEffect.mp3" or "mascot/BEEMOO_04_Smiling_Happy.png").

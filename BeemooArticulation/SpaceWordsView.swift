@@ -6,7 +6,7 @@ import UIKit
 // moves the scene on the right one step:
 //   feedAlien     – a hungry alien gets a space snack from its bowl, chomps it and grows a little
 //   asteroidBlast – Beemoo's ship zaps the next asteroid in its way into sparkles
-//   planetHop     – the astronaut kid hops to the next little planet, ending on the golden goal planet
+//   moonRover     – the rover drives to the next snack; its claw crane grabs it and drops it into the basket
 // Word panel, listening meter, Skip, BEEMOO and narration are shared with the other word games (WordPracticeUI.swift).
 
 struct SpaceWordsConfig: Codable, Sendable {
@@ -35,11 +35,14 @@ struct SpaceWordsConfig: Codable, Sendable {
     let shipMuzzleY: Double?
     let asteroidAssets: [String]?
 
-    // planetHop
-    let hopperAsset: String?
-    let hopperAspect: Double?
-    let planetAssets: [String]?
-    let goalPlanetAsset: String?
+    // moonRover (also uses snackAssets)
+    let roverAsset: String?
+    let roverAspect: Double?          // width / height
+    let roverWheelAsset: String?      // just the tyre ring, spun over each painted wheel
+    let roverBasketFrontAsset: String? // the basket's front wall, drawn over the snacks inside it
+    let craneArmAssets: [String]?     // crane arm segment cut in 3: left joint, stretchable middle, right joint
+    let craneClawOpenAsset: String?
+    let craneClawClosedAsset: String?
 }
 
 // MARK: - Screen
@@ -91,6 +94,7 @@ struct SpaceWordsScreenView: View {
         switch config?.kind {
         case "feedAlien": return 1.6
         case "asteroidBlast": return 1.3
+        case "moonRover": return 4.0   // drive up, crane reaches down, grabs, swings over, drops it in the basket
         default: return 1.05
         }
     }
@@ -171,7 +175,9 @@ struct SpaceWordsScreenView: View {
             start = Date()
             praise.configure(apiClient: apiClient)
             narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
-            music.start("music/silly_walks.m4a", apiClient: apiClient)
+            // Music off in the word games for now: it leaks from the speaker into the mic and Apple
+            // transcribes it as words ("now now now"). Restore this line to bring it back.
+            // music.start("music/silly_walks.m4a", apiClient: apiClient)
             startIntroNarration()
         }
         .onDisappear {
@@ -200,9 +206,11 @@ struct SpaceWordsScreenView: View {
                                sinceStep: stepStartedAt.map { now.timeIntervalSince($0) },
                                travel: travel(at: now),
                                finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
-        default:
-            PlanetHopScene(config: config, region: region, step: step, total: total, k: k, t: t,
+        case "moonRover":
+            MoonRoverScene(config: config, region: region, size: size, step: step, total: total, k: k, t: t,
                            finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
+        default:
+            EmptyView()
         }
     }
 
@@ -753,11 +761,18 @@ private struct AsteroidBlastScene: View {
     }
 }
 
-// MARK: - Planet Hop
+// MARK: - Moon Rover
 
-private struct PlanetHopScene: View {
+/// The astronaut kid drives the moon rover. Each word = drive up to the next snack, reach down with the claw crane,
+/// grab it, swing it over the cockpit and drop it into the cargo basket, which fills up as the child goes. After the
+/// last snack the rover drives off with a full basket. Everything is computed from time (no stored animation state).
+///
+/// The numbers below are measured from the art (`moon_rover_v2.png` and the crane pieces); if the art changes,
+/// re-measure them.
+private struct MoonRoverScene: View {
     let config: SpaceWordsConfig
     let region: CGRect
+    let size: CGSize
     let step: Int
     let total: Int
     let k: Double?
@@ -765,101 +780,415 @@ private struct PlanetHopScene: View {
     let finished: Double?
     let reduceMotion: Bool
 
-    private var planets: [String] { config.planetAssets ?? [] }
+    // MARK: Art measurements (fractions of the rover picture's width / height)
 
-    /// Planet i in "world" space: x spaced out to the right, y gently up and down
-    private func planetCenter(_ i: Int) -> CGPoint {
-        let spacing = region.width * 0.42
-        let wave = CGFloat(i % 2 == 0 ? 0.08 : -0.08) + CGFloat(noise(i, 4) - 0.5) * 0.06
-        return CGPoint(x: CGFloat(i) * spacing, y: region.midY + region.height * (0.12 + wave))
+    private let wheels: [CGPoint] = [CGPoint(x: 0.2248, y: 0.8222), CGPoint(x: 0.5236, y: 0.8242), CGPoint(x: 0.8286, y: 0.8206)]
+    private let wheelRingSize: CGFloat = 0.2801      // tyre-ring picture, fraction of rover width
+    private let wheelRadius: CGFloat = 0.1376        // tyre radius, fraction of rover width
+    private let rearWheelX: CGFloat = 0.2248, frontWheelX: CGFloat = 0.8286
+    private let turret = CGPoint(x: 0.8754, y: 0.434)                     // crane base pivot
+    private let basketFrontRect = CGRect(x: 0, y: 0.3354, width: 0.2818, height: 0.2754)
+    private let basketCenterX: CGFloat = 0.1425
+    private let basketFloorY: CGFloat = 0.447
+    private let basketRimY: CGFloat = 0.320
+
+    // Crane pieces (pixels in their own pictures)
+    private let armH: CGFloat = 247, armJointY: CGFloat = 125
+    private let armLeftW: CGFloat = 232, armLeftJoint: CGFloat = 122       // first joint
+    private let armRightW: CGFloat = 235, armRightJoint: CGFloat = 110     // second joint
+    private let armJointDiameter: CGFloat = 210
+    private let clawOpenSize = CGSize(width: 561, height: 598), clawOpenJoint = CGPoint(x: 285, y: 100), clawOpenGrabY: CGFloat = 440
+    private let clawClosedSize = CGSize(width: 387, height: 604), clawClosedJoint = CGPoint(x: 197, y: 100), clawClosedGrabY: CGFloat = 430
+    private let clawJointDiameter: CGFloat = 190
+
+    // MARK: Timeline of one step (fractions of the step animation)
+
+    private let driveEnd = 0.36
+    private let reachEnd = 0.48, grabAt = 0.51, liftStart = 0.53, liftEnd = 0.62, overEnd = 0.71, dropEnd = 0.79
+    private let releaseAt = 0.80, landAt = 0.87, backStart = 0.84, backMid = 0.92
+
+    // MARK: Sizes
+
+    private var snacks: [String] { config.snackAssets ?? [] }
+    private var roverH: CGFloat { region.height * 0.34 }
+    private var roverW: CGFloat { roverH * CGFloat(config.roverAspect ?? 1.248) }
+    private var spacing: CGFloat { region.width * 0.45 }
+    private var snackSize: CGFloat { roverW * 0.22 }
+    private var basketSnack: CGFloat { roverW * 0.12 }
+    private var armScale: CGFloat { roverW * 0.15 / armJointDiameter }    // arm picture px -> points
+    private var armLength: CGFloat { roverW * 0.47 }                      // joint to joint
+    private var clawScale: CGFloat { armJointDiameter * armScale / clawJointDiameter }
+    /// The rover's centre on screen when parked
+    private var homeX: CGFloat { region.minX + roverW * 0.5 + region.width * 0.03 }
+    private var groundBase: CGFloat { region.maxY - region.height * 0.17 }
+
+    // MARK: World
+
+    private func stopX(_ i: Int) -> CGFloat { CGFloat(i) * spacing }
+    /// Snack i waits just in front of the rover's stopping point i + 1, where the claw reaches down
+    private func snackX(_ i: Int) -> CGFloat { stopX(i + 1) + roverW * (turret.x - 0.5 + 0.38) }
+
+    private func groundY(_ wx: CGFloat) -> CGFloat {
+        let u = Double(wx / max(region.height, 1))
+        let h = 0.016 * sin(u * 2.3) + 0.010 * sin(u * 5.1 + 1.7) + 0.004 * sin(u * 12.0 + 0.4)
+        return groundBase + region.height * CGFloat(h)
     }
-    private func planetSize(_ i: Int) -> CGFloat {
-        i == total ? region.height * 0.42 : region.height * (0.26 + 0.04 * CGFloat(noise(i, 9)))
+
+    private func roverWX(_ kk: Double) -> CGFloat {
+        stopX(step) + spacing * CGFloat(smooth(seg(kk, 0, driveEnd)))
     }
 
     var body: some View {
         let kk = k ?? 0
-        let jumping = k != nil
-        // Camera: the kid's planet sits a third of the way across; it eases forward during a hop
-        let camStep = Double(step) + (jumping ? smooth(seg(kk, 0.1, 1)) : 0)
-        let camX = region.minX + region.width * 0.28 - CGFloat(camStep) * region.width * 0.42
-        let hopperH = region.height * 0.3
-        let hopperW = hopperH * CGFloat(config.hopperAspect ?? 0.43)
+        let moving = k != nil
+        let fin = finished ?? 0
 
-        // Where the kid stands: on top of planet `step`, or flying to `step + 1`
-        let from = top(of: step)
-        let to = top(of: step + 1)
-        let air = seg(kk, 0.15, 0.78)
-        var pos = from
-        var squashY: CGFloat = 1
-        var spin = 0.0
-        if jumping {
-            if kk < 0.15 {
-                squashY = 1 - 0.18 * CGFloat(sin(seg(kk, 0, 0.15) * .pi))
-            } else if kk < 0.78 {
-                let p = smooth(air)
-                pos = CGPoint(x: from.x + (to.x - from.x) * CGFloat(p),
-                              y: from.y + (to.y - from.y) * CGFloat(p) - region.height * 0.32 * CGFloat(sin(air * .pi)))
-                squashY = 1.06
-                spin = 12 * sin(air * .pi)
-            } else {
-                pos = to
-                squashY = 1 - 0.16 * CGFloat(sin(seg(kk, 0.78, 1) * .pi))
+        var rx = moving ? roverWX(kk) : stopX(step)
+        let camWX = moving ? stopX(step) + spacing * CGFloat(smooth(seg(kk, 0.04, driveEnd + 0.06))) : stopX(step)
+        if finished != nil { rx += CGFloat(pow(max(0, fin - 0.5), 2)) * size.width * 0.9 }
+        let toScreen: (CGFloat) -> CGFloat = { wx in wx - camWX + homeX }
+        let wheelSpin = Double(rx / max(roverW * wheelRadius, 1)) * 180 / .pi
+
+        // Speed (for dust) and acceleration (for the slight braking lean)
+        let dk = 0.01
+        let v = moving ? (roverWX(min(1, kk + dk)) - roverWX(max(0, kk - dk))) / CGFloat(2 * dk) / spacing : 0
+        let acc = moving ? (roverWX(min(1, kk + dk)) - 2 * roverWX(kk) + roverWX(max(0, kk - dk))) / CGFloat(dk * dk) / spacing : 0
+        let finSpeed: CGFloat = finished != nil ? min(1, CGFloat(max(0, fin - 0.5)) * 1.5) : 0
+        let speed = min(1, abs(v) / 2.8 + finSpeed)
+
+        // No bouncing: the rover sits on the ground under its wheels and tilts with the slope, plus a slight
+        // realistic lean when pulling away / braking
+        let rearY = groundY(rx + roverW * (rearWheelX - 0.5))
+        let frontY = groundY(rx + roverW * (frontWheelX - 0.5))
+        let slope = Double(atan2(frontY - rearY, roverW * (frontWheelX - rearWheelX))) * 180 / .pi
+        let pitch = reduceMotion ? 0 : max(-2.5, min(2.5, -Double(acc) * 0.09))
+        let bottom = CGPoint(x: toScreen(rx), y: (rearY + frontY) / 2 + roverH * 0.01)
+        let tilt = slope + pitch
+        let tr = tilt * .pi / 180
+
+        // Rover picture point (fractions) -> screen, following the tilt; and back
+        func roverPoint(_ fx: CGFloat, _ fy: CGFloat) -> CGPoint {
+            let lx = (fx - 0.5) * roverW, ly = (fy - 1) * roverH
+            return CGPoint(x: bottom.x + lx * CGFloat(cos(tr)) - ly * CGFloat(sin(tr)),
+                           y: bottom.y + lx * CGFloat(sin(tr)) + ly * CGFloat(cos(tr)))
+        }
+        func toLocal(_ p: CGPoint) -> CGPoint {   // screen -> points inside the rover frame (top-left origin)
+            let dx = p.x - bottom.x, dy = p.y - bottom.y
+            let lx = dx * CGFloat(cos(tr)) + dy * CGFloat(sin(tr)), ly = -dx * CGFloat(sin(tr)) + dy * CGFloat(cos(tr))
+            return CGPoint(x: lx + roverW / 2, y: ly + roverH)
+        }
+
+        // MARK: Crane pose
+        let base = roverPoint(turret.x, turret.y)
+        let L = armLength
+        let c = clawScale
+        func ik(_ target: CGPoint) -> (Double, Double) {   // elbow-up two-joint solve, angles in degrees
+            let dx = Double(target.x - base.x), dy = Double(target.y - base.y)
+            let d = min(max(hypot(dx, dy), Double(L) * 0.2), Double(L) * 1.998)
+            let a = atan2(dy, dx), al = acos(min(1, d / (2 * Double(L))))
+            var best: (Double, Double, Double)? = nil
+            for t1 in [a - al, a + al] {
+                let ex = Double(base.x) + Double(L) * cos(t1), ey = Double(base.y) + Double(L) * sin(t1)
+                let t2 = atan2(dy + Double(base.y) - ey, dx + Double(base.x) - ex)
+                if best == nil || ey < best!.0 { best = (ey, t1, t2) }
             }
+            return (best!.1 * 180 / .pi, best!.2 * 180 / .pi)
         }
-        var cheer: CGFloat = 0
-        if let f = finished {
-            cheer = CGFloat(abs(sin(f * 5))) * region.height * 0.08
+        let rest = (-75.0 + tilt, -15.0 + tilt)
+        let lift = (-80.0 + tilt, -60.0 + tilt)
+        let over = (-105.0 + tilt, -135.0 + tilt)
+        let groundSnack = CGPoint(x: toScreen(snackX(step)), y: groundY(snackX(step)) - snackSize / 2)
+        let grab = ik(CGPoint(x: groundSnack.x, y: groundSnack.y - (clawOpenGrabY - clawOpenJoint.y) * c))
+        let dropPoint = roverPoint(basketCenterX, basketRimY)
+        let drop = ik(CGPoint(x: dropPoint.x, y: dropPoint.y - snackSize * 0.65 - (clawClosedGrabY - clawClosedJoint.y) * c))
+
+        var pose = rest
+        if moving && step < total {
+            if kk < driveEnd { pose = rest }
+            else if kk < reachEnd { pose = blend(rest, grab, seg(kk, driveEnd, reachEnd)) }
+            else if kk < liftStart { pose = grab }
+            else if kk < liftEnd { pose = blend(grab, lift, seg(kk, liftStart, liftEnd)) }
+            else if kk < overEnd { pose = blend(lift, over, seg(kk, liftEnd, overEnd)) }
+            else if kk < dropEnd { pose = blend(over, drop, seg(kk, overEnd, dropEnd)) }
+            else if kk < backStart { pose = drop }
+            else if kk < backMid { pose = blend(drop, over, seg(kk, backStart, backMid)) }
+            else { pose = blend(over, rest, seg(kk, backMid, 1)) }
         }
+        let elbow = CGPoint(x: base.x + L * CGFloat(cos(pose.0 * .pi / 180)), y: base.y + L * CGFloat(sin(pose.0 * .pi / 180)))
+        let wrist = CGPoint(x: elbow.x + L * CGFloat(cos(pose.1 * .pi / 180)), y: elbow.y + L * CGFloat(sin(pose.1 * .pi / 180)))
+        let clawClosed = moving && kk >= grabAt && kk < releaseAt && step < total
+        let holding = clawClosed
+        let held = CGPoint(x: wrist.x, y: wrist.y + (clawClosedGrabY - clawClosedJoint.y) * c)
+
+        // MARK: Basket
+        let landed = moving && kk >= landAt && step < total
+        let inBasket = min(total, step + (landed ? 1 : 0))
+        func slot(_ j: Int) -> CGPoint {      // where snack j rests in the basket (points inside the rover frame)
+            let col = CGFloat(j % 3) - 1, layer = CGFloat(j / 3)
+            return CGPoint(x: roverW * (basketCenterX + col * 0.055),
+                           y: roverH * basketFloorY - roverW * (0.06 + layer * 0.05))
+        }
+        // The snack falling from the claw into the basket (points inside the rover frame)
+        var falling: CGPoint? = nil
+        if moving && step < total && kk >= releaseAt && kk < landAt {
+            let p = CGFloat(pow(seg(kk, releaseAt, landAt), 2))   // gravity: speeds up as it falls
+            let from = toLocal(held), to = slot(step)
+            falling = CGPoint(x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p)
+        }
+        let fallScale: CGFloat = falling == nil ? 1 : 1 - (1 - basketSnack / snackSize) * CGFloat(seg(kk, releaseAt, landAt))
 
         return ZStack(alignment: .topLeading) {
-            ForEach(0...total, id: \.self) { i in
-                let c = planetCenter(i)
-                let s = planetSize(i)
-                let x = camX + c.x
-                if x > region.minX - s && x < region.maxX + s * 2 {
-                    // the planet just landed on dips a little
-                    let landed = jumping && i == step + 1 && kk > 0.78
-                    let dip = landed ? CGFloat(sin(seg(kk, 0.78, 1) * .pi)) * s * 0.05 : 0
-                    let float = CGFloat(reduceMotion ? 0 : sin(t * 1.3 + Double(i))) * 3
-                    RemoteImage(filename: i == total ? (config.goalPlanetAsset ?? "") : (planets.isEmpty ? "" : planets[i % planets.count]))
+            MoonGround(size: size, camWX: camWX, homeX: homeX, region: region, groundY: groundY)
+                .allowsHitTesting(false)
+
+            // Snacks waiting on the ground (always present, shown or hidden, so pictures never reload mid-game)
+            ForEach(0..<total, id: \.self) { i in
+                let onGround = i > step || (i == step && !(moving && kk >= grabAt))
+                let x = toScreen(snackX(i))
+                let gy = groundY(snackX(i))
+                let bob = reduceMotion ? 0 : CGFloat(sin(t * 3 + Double(i))) * snackSize * 0.04
+                let show = onGround && x < size.width + snackSize && !snacks.isEmpty
+                ZStack {
+                    Circle()
+                        .fill(RadialGradient(colors: [Color(hex: "FFE680").opacity(0.55), .clear], center: .center,
+                                             startRadius: 0, endRadius: snackSize * 0.9))
+                        .frame(width: snackSize * 1.8, height: snackSize * 1.8)
+                    RemoteImage(filename: snacks.isEmpty ? "" : snacks[i % snacks.count])
                         .scaledToFit()
-                        .frame(width: s, height: s)
-                        .position(x: x, y: c.y + dip + float)
-                        .opacity(x < region.minX - s * 0.2 ? 0.0 : 1)
+                        .frame(width: snackSize, height: snackSize)
                 }
+                .position(x: x, y: gy - snackSize * 0.5 + bob)
+                .opacity(show ? 1 : 0)
             }
 
-            // Goal glow
-            let goal = planetCenter(total)
-            Circle()
-                .fill(RadialGradient(colors: [Color(hex: "FFE680").opacity(0.45), .clear], center: .center,
-                                     startRadius: 0, endRadius: planetSize(total) * 0.9))
-                .frame(width: planetSize(total) * 1.8, height: planetSize(total) * 1.8)
-                .position(x: camX + goal.x, y: goal.y)
+            if moving || finished != nil {
+                RoverDust(speed: speed, t: t, seedStep: step, reduceMotion: reduceMotion,
+                          rear: roverPoint(rearWheelX, 0.97), front: roverPoint(frontWheelX, 0.97), size: roverH)
+            }
 
-            // The astronaut kid
-            RemoteImage(filename: config.hopperAsset ?? "")
+            Ellipse().fill(.black.opacity(0.28))
+                .frame(width: roverW * 0.85, height: roverH * 0.07)
+                .position(x: bottom.x, y: (rearY + frontY) / 2 + roverH * 0.015)
+
+            // Rover: picture, spinning tyres, snacks in the basket, then the basket's front wall over them
+            ZStack(alignment: .topLeading) {
+                RemoteImage(filename: config.roverAsset ?? "")
+                    .frame(width: roverW, height: roverH)
+                if let wheel = config.roverWheelAsset {
+                    ForEach(0..<wheels.count, id: \.self) { i in
+                        RemoteImage(filename: wheel)
+                            .frame(width: roverW * wheelRingSize, height: roverW * wheelRingSize)
+                            .rotationEffect(.degrees(wheelSpin))
+                            .position(x: roverW * wheels[i].x, y: roverH * wheels[i].y)
+                    }
+                }
+                ForEach(0..<total, id: \.self) { j in
+                    RemoteImage(filename: snacks.isEmpty ? "" : snacks[j % snacks.count])
+                        .scaledToFit()
+                        .frame(width: basketSnack, height: basketSnack)
+                        .rotationEffect(.degrees(noise(j, 5) * 40 - 20))
+                        .position(slot(j))
+                        .opacity(j < inBasket ? 1 : 0)
+                }
+                RemoteImage(filename: step < total && !snacks.isEmpty ? snacks[step % snacks.count] : (snacks.first ?? ""))
+                    .scaledToFit()
+                    .frame(width: snackSize * fallScale, height: snackSize * fallScale)
+                    .position(falling ?? .zero)
+                    .opacity(falling == nil ? 0 : 1)
+                if let front = config.roverBasketFrontAsset {
+                    RemoteImage(filename: front)
+                        .frame(width: roverW * basketFrontRect.width, height: roverH * basketFrontRect.height)
+                        .position(x: roverW * basketFrontRect.midX, y: roverH * basketFrontRect.midY)
+                }
+            }
+            .frame(width: roverW, height: roverH, alignment: .topLeading)
+            .rotationEffect(.degrees(tilt), anchor: .bottom)
+            .position(x: bottom.x, y: bottom.y - roverH / 2)
+
+            // Claw crane on the front turret
+            if let arm = config.craneArmAssets, arm.count == 3 {
+                CraneSegment(assets: arm, from: base, angle: pose.0, length: L, scale: armScale)
+                CraneSegment(assets: arm, from: elbow, angle: pose.1, length: L, scale: armScale)
+            }
+            // The snack being carried sits behind the claw so the fingers wrap around it
+            RemoteImage(filename: step < total && !snacks.isEmpty ? snacks[step % snacks.count] : (snacks.first ?? ""))
                 .scaledToFit()
-                .frame(width: hopperW, height: hopperH)
-                .scaleEffect(x: 1 / sqrt(squashY), y: squashY, anchor: .bottom)
-                .rotationEffect(.degrees(spin), anchor: .bottom)
-                .position(x: camX + pos.x, y: pos.y - hopperH / 2 - cheer)
+                .frame(width: snackSize, height: snackSize)
+                .position(held)
+                .opacity(holding ? 1 : 0)
+            if let open = config.craneClawOpenAsset, let closed = config.craneClawClosedAsset {
+                RemoteImage(filename: open)
+                    .frame(width: clawOpenSize.width * c, height: clawOpenSize.height * c)
+                    .position(x: wrist.x + (clawOpenSize.width / 2 - clawOpenJoint.x) * c,
+                              y: wrist.y + (clawOpenSize.height / 2 - clawOpenJoint.y) * c)
+                    .opacity(clawClosed ? 0 : 1)
+                RemoteImage(filename: closed)
+                    .frame(width: clawClosedSize.width * c, height: clawClosedSize.height * c)
+                    .position(x: wrist.x + (clawClosedSize.width / 2 - clawClosedJoint.x) * c,
+                              y: wrist.y + (clawClosedSize.height / 2 - clawClosedJoint.y) * c)
+                    .opacity(clawClosed ? 1 : 0)
+            }
 
-            if let f = finished {
-                Sparkles(center: CGPoint(x: camX + goal.x, y: goal.y - planetSize(total) * 0.4),
-                         radius: planetSize(total) * 1.2, k: min(1, f / 1.6), count: 18,
+            // Sparkles when a snack lands in the basket, and a big burst at the end
+            if moving, kk > landAt {
+                Sparkles(center: roverPoint(basketCenterX, basketRimY), radius: roverH * 0.35, k: seg(kk, landAt, 0.98),
+                         count: 10, colors: [Color(hex: "FFE680"), Color(hex: "FF9ED2"), Color(hex: "9BE6FF")])
+                    .frame(width: size.width, height: size.height)
+            }
+            if let f = finished, f < 1.6 {
+                Sparkles(center: roverPoint(0.45, 0.3), radius: roverH * 1.1, k: min(1, f / 1.4), count: 20,
                          colors: [Color(hex: "FFE680"), Color(hex: "FF9ED2"), Color(hex: "9BE6FF")])
-                    .frame(width: region.maxX + 300, height: region.maxY + 300)
+                    .frame(width: size.width, height: size.height)
             }
         }
     }
 
-    /// Standing point on top of planet i (world x, screen y)
-    private func top(of i: Int) -> CGPoint {
-        let c = planetCenter(min(i, total))
-        let s = planetSize(min(i, total))
-        // Planets are round; the kid stands a bit into the top so the boots sit on the surface
-        return CGPoint(x: c.x, y: c.y - s * 0.4)
+    /// Blend two joint poses, each angle along its shortest way round
+    private func blend(_ a: (Double, Double), _ b: (Double, Double), _ p: Double) -> (Double, Double) {
+        let q = smooth(p)
+        func lerpAngle(_ x: Double, _ y: Double) -> Double {
+            var d = (y - x).truncatingRemainder(dividingBy: 360)
+            if d > 180 { d -= 360 } else if d < -180 { d += 360 }
+            return x + d * q
+        }
+        return (lerpAngle(a.0, b.0), lerpAngle(a.1, b.1))
+    }
+}
+
+/// One crane arm segment: the arm picture is cut into a left joint, a plain middle and a right joint, so the middle
+/// can stretch to any length without squashing the round joints. Rotates around its first joint.
+private struct CraneSegment: View {
+    let assets: [String]      // left, middle, right
+    let from: CGPoint         // first joint, on screen
+    let angle: Double         // degrees
+    let length: CGFloat       // joint to joint, points
+    let scale: CGFloat        // arm picture px -> points
+
+    var body: some View {
+        let lpx = length / scale
+        let w = (122 + lpx + 125) * scale, h = 247 * scale
+        ZStack(alignment: .topLeading) {
+            RemoteImage(filename: assets[1])
+                .frame(width: max(1, (lpx - 220 + 4) * scale), height: h)
+                .offset(x: (122 + 110 - 2) * scale)
+            RemoteImage(filename: assets[0])
+                .frame(width: 232 * scale, height: h)
+            RemoteImage(filename: assets[2])
+                .frame(width: 235 * scale, height: h)
+                .offset(x: (122 + lpx - 110) * scale)
+        }
+        .frame(width: w, height: h, alignment: .topLeading)
+        .rotationEffect(.degrees(angle), anchor: UnitPoint(x: 122 * scale / w, y: 125.0 / 247.0))
+        .position(x: from.x + w / 2 - 122 * scale, y: from.y + h / 2 - 125 * scale)
+    }
+}
+
+/// The moon's surface: a grey rolling ground with craters and pebbles, plus a darker range of far hills that
+/// moves slower (parallax). Drawn a little past every edge so it also fills the space under the word card.
+private struct MoonGround: View {
+    let size: CGSize
+    let camWX: CGFloat
+    let homeX: CGFloat
+    let region: CGRect
+    let groundY: (CGFloat) -> CGFloat
+
+    var body: some View {
+        let pad: CGFloat = 80
+        Canvas { ctx, sz in
+            ctx.translateBy(x: pad, y: pad)
+            let left: CGFloat = -pad, right = size.width + pad, bottomY = size.height + pad
+            let wx: (CGFloat) -> CGFloat = { x in x + camWX - homeX }
+
+            // Far hills (move at 35% speed)
+            var hills = Path()
+            hills.move(to: CGPoint(x: left, y: bottomY))
+            var x = left
+            while x <= right {
+                let u = Double((x + camWX * 0.35) / max(region.height, 1))
+                let y = groundY(0) - region.height * CGFloat(0.13 + 0.05 * sin(u * 1.7) + 0.025 * sin(u * 4.3 + 2))
+                hills.addLine(to: CGPoint(x: x, y: y))
+                x += 10
+            }
+            hills.addLine(to: CGPoint(x: right, y: bottomY))
+            hills.closeSubpath()
+            ctx.fill(hills, with: .linearGradient(Gradient(colors: [Color(hex: "7D7F96"), Color(hex: "55576E")]),
+                                                  startPoint: CGPoint(x: 0, y: groundY(0) - region.height * 0.2),
+                                                  endPoint: CGPoint(x: 0, y: groundY(0))))
+
+            // Main ground
+            var ground = Path()
+            ground.move(to: CGPoint(x: left, y: bottomY))
+            x = left
+            while x <= right {
+                ground.addLine(to: CGPoint(x: x, y: groundY(wx(x))))
+                x += 6
+            }
+            ground.addLine(to: CGPoint(x: right, y: bottomY))
+            ground.closeSubpath()
+            ctx.fill(ground, with: .linearGradient(Gradient(colors: [Color(hex: "C9CAD6"), Color(hex: "8E90A3")]),
+                                                   startPoint: CGPoint(x: 0, y: groundY(0) - 10),
+                                                   endPoint: CGPoint(x: 0, y: bottomY)))
+
+            // Bright rim along the top edge
+            var rim = Path()
+            x = left
+            rim.move(to: CGPoint(x: x, y: groundY(wx(x))))
+            while x <= right { x += 6; rim.addLine(to: CGPoint(x: x, y: groundY(wx(x)))) }
+            ctx.stroke(rim, with: .color(.white.opacity(0.45)), lineWidth: 2)
+
+            // Craters and pebbles, placed in world cells so they scroll with the ground
+            let cell: CGFloat = max(region.height * 0.5, 60)
+            let first = Int(floor(wx(left) / cell)) - 1, last = Int(ceil(wx(right) / cell)) + 1
+            for c in first...last {
+                let cx = (CGFloat(c) + CGFloat(noise(c, 21))) * cell - camWX + homeX
+                let depth = CGFloat(0.06 + noise(c, 22) * 0.6) * (size.height - groundY(0) + pad)
+                let cy = groundY(wx(cx)) + depth
+                let w = cell * CGFloat(0.25 + noise(c, 23) * 0.35) * (0.6 + depth / max(size.height, 1))
+                let h = w * 0.28
+                let rect = CGRect(x: cx - w / 2, y: cy - h / 2, width: w, height: h)
+                ctx.fill(Path(ellipseIn: rect), with: .color(Color(hex: "6F7187").opacity(0.55)))
+                ctx.fill(Path(ellipseIn: rect.insetBy(dx: w * 0.08, dy: h * 0.2).offsetBy(dx: w * 0.03, dy: h * 0.12)),
+                         with: .color(Color(hex: "A9AABB").opacity(0.7)))
+                // a pebble or two
+                let px = cx + CGFloat(noise(c, 24) - 0.5) * cell * 0.8
+                let pr = cell * CGFloat(0.02 + noise(c, 25) * 0.03)
+                let py = groundY(wx(px)) + CGFloat(noise(c, 26)) * (size.height - groundY(0)) * 0.7 + pr
+                ctx.fill(Path(ellipseIn: CGRect(x: px - pr, y: py - pr * 0.7, width: pr * 2, height: pr * 1.4)),
+                         with: .color(Color(hex: "75778C")))
+            }
+        }
+        .frame(width: size.width + pad * 2, height: size.height + pad * 2)
+        .position(x: size.width / 2, y: size.height / 2)
+    }
+}
+
+/// Puffs of moon dust behind the wheels. Each puff is born on a fixed rhythm, drifts back and up, grows and fades.
+private struct RoverDust: View {
+    let speed: CGFloat
+    let t: Double
+    let seedStep: Int
+    let reduceMotion: Bool
+    let rear: CGPoint
+    let front: CGPoint
+    let size: CGFloat
+
+    var body: some View {
+        Canvas { ctx, _ in
+            guard speed > 0.05, !reduceMotion else { return }
+            let life = 0.6
+            for wheel in [rear, front] {
+                for j in 0..<8 {
+                    let age = (t + Double(j) * life / 8).truncatingRemainder(dividingBy: life) / life   // 0...1
+                    let jitter = noise(j + seedStep * 8, wheel == rear ? 31 : 32)
+                    let x = wheel.x - CGFloat(age) * size * 0.9 * speed - size * 0.05
+                    let y = wheel.y - CGFloat(age) * size * (0.25 + 0.2 * CGFloat(jitter))
+                    let r = size * (0.04 + 0.12 * CGFloat(age))
+                    let a = (1 - age) * 0.45 * Double(speed)
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                             with: .color(Color(hex: "D9DAE4").opacity(a)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }

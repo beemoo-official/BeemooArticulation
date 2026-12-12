@@ -96,7 +96,9 @@ struct MonkeyClimbScreenView: View {
         .onAppear {
             praise.configure(apiClient: apiClient)
             narrationTrack = VoiceClipNarrationTrack(apiClient: apiClient)
-            music.start("music/silly_walks.m4a", apiClient: apiClient)
+            // Music off in the word games for now: it leaks from the speaker into the mic and Apple
+            // transcribes it as words ("now now now"). Restore this line to bring it back.
+            // music.start("music/silly_walks.m4a", apiClient: apiClient)
             phase = .intro
             startIntroNarration()
         }

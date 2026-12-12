@@ -157,8 +157,10 @@ final class AssetPreloader {
         if let sw = screen.spaceWords {
             paths.append(sw.backgroundAsset)
             paths += [sw.alienAsset, sw.alienOpenAsset, sw.alienChewAsset, sw.bowlAsset, sw.bowlFrontAsset,
-                      sw.shipAsset, sw.hopperAsset, sw.goalPlanetAsset].compactMap { $0 }
-            paths += (sw.snackAssets ?? []) + (sw.asteroidAssets ?? []) + (sw.planetAssets ?? [])
+                      sw.shipAsset, sw.roverAsset, sw.roverWheelAsset, sw.roverBasketFrontAsset,
+                      sw.craneClawOpenAsset, sw.craneClawClosedAsset].compactMap { $0 }
+            paths += sw.craneArmAssets ?? []
+            paths += (sw.snackAssets ?? []) + (sw.asteroidAssets ?? [])
         }
         if let rl = screen.rocketLaunch { paths += [rl.backgroundAsset, rl.rocketAsset, rl.padAsset] }
         if let c = screen.cannonFire {
