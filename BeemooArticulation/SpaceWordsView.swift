@@ -41,8 +41,9 @@ struct SpaceWordsConfig: Codable, Sendable {
     let roverWheelAsset: String?      // just the tyre ring, spun over each painted wheel
     let roverBasketFrontAsset: String? // the basket's front wall, drawn over the snacks inside it
     let craneArmAssets: [String]?     // crane arm segment cut in 3: left joint, stretchable middle, right joint
-    let craneClawOpenAsset: String?
-    let craneClawClosedAsset: String?
+    let craneClawBodyAsset: String?   // claw without its fingers
+    let craneFingerAssets: [String]?  // left and right finger, same canvas as the body, animated to pinch
+    let snackGripAngles: [Double]?    // how far (degrees) the claw fingers close on each snack before touching it
 }
 
 // MARK: - Screen
@@ -797,36 +798,46 @@ private struct MoonRoverScene: View {
     private let armLeftW: CGFloat = 232, armLeftJoint: CGFloat = 122       // first joint
     private let armRightW: CGFloat = 235, armRightJoint: CGFloat = 110     // second joint
     private let armJointDiameter: CGFloat = 210
-    private let clawOpenSize = CGSize(width: 561, height: 598), clawOpenJoint = CGPoint(x: 285, y: 100), clawOpenGrabY: CGFloat = 440
-    private let clawClosedSize = CGSize(width: 387, height: 604), clawClosedJoint = CGPoint(x: 197, y: 100), clawClosedGrabY: CGFloat = 430
+    private let clawSize = CGSize(width: 561, height: 598), clawJoint = CGPoint(x: 285, y: 100)
     private let clawJointDiameter: CGFloat = 190
+    /// Where a held snack's centre sits between the fingers
+    private let clawHold = CGPoint(x: 282.5, y: 470)
+    /// The fingers turn on their bolts; the right finger is the mirror image of the left
+    private let fingerPivotL = CGPoint(x: 195, y: 321), fingerPivotR = CGPoint(x: 370, y: 321)
 
     // MARK: Timeline of one step (fractions of the step animation)
 
     private let driveEnd = 0.36
-    private let reachEnd = 0.48, grabAt = 0.51, liftStart = 0.53, liftEnd = 0.62, overEnd = 0.71, dropEnd = 0.79
-    private let releaseAt = 0.80, landAt = 0.87, backStart = 0.84, backMid = 0.92
+    private let reachEnd = 0.48, grabAt = 0.51, gripEnd = 0.53, liftStart = 0.54, liftEnd = 0.62, overEnd = 0.71, dropEnd = 0.79
+    private let releaseAt = 0.80, openEnd = 0.83, landAt = 0.87, backStart = 0.84, backMid = 0.92
 
     // MARK: Sizes
 
     private var snacks: [String] { config.snackAssets ?? [] }
-    private var roverH: CGFloat { region.height * 0.34 }
+    private var roverH: CGFloat { region.height * 0.42 }
     private var roverW: CGFloat { roverH * CGFloat(config.roverAspect ?? 1.248) }
-    private var spacing: CGFloat { region.width * 0.45 }
-    private var snackSize: CGFloat { roverW * 0.22 }
+    private var spacing: CGFloat { region.width * 0.35 }
+    private var snackSize: CGFloat { roverW * 0.165 }   // fits inside the open claw
     private var basketSnack: CGFloat { roverW * 0.12 }
     private var armScale: CGFloat { roverW * 0.15 / armJointDiameter }    // arm picture px -> points
     private var armLength: CGFloat { roverW * 0.47 }                      // joint to joint
     private var clawScale: CGFloat { armJointDiameter * armScale / clawJointDiameter }
     /// The rover's centre on screen when parked
-    private var homeX: CGFloat { region.minX + roverW * 0.5 + region.width * 0.03 }
+    private var homeX: CGFloat { region.minX + roverW * 0.5 }
     private var groundBase: CGFloat { region.maxY - region.height * 0.17 }
 
     // MARK: World
 
     private func stopX(_ i: Int) -> CGFloat { CGFloat(i) * spacing }
-    /// Snack i waits just in front of the rover's stopping point i + 1, where the claw reaches down
-    private func snackX(_ i: Int) -> CGFloat { stopX(i + 1) + roverW * (turret.x - 0.5 + 0.38) }
+    /// Resting crane pose (shoulder, forearm angles in degrees, before the rover's tilt)
+    private let restAngles = (-75.0, -15.0)
+    /// How far in front of the turret the claw hangs when the crane is resting
+    private var restReach: CGFloat {
+        armLength * CGFloat(cos(restAngles.0 * .pi / 180) + cos(restAngles.1 * .pi / 180))
+    }
+    /// Snack i waits exactly under the resting claw when the rover parks at stop i + 1, so the claw only has to
+    /// drop straight down onto it
+    private func snackX(_ i: Int) -> CGFloat { stopX(i + 1) + roverW * (turret.x - 0.5) + restReach }
 
     private func groundY(_ wx: CGFloat) -> CGFloat {
         let u = Double(wx / max(region.height, 1))
@@ -894,21 +905,37 @@ private struct MoonRoverScene: View {
             }
             return (best!.1 * 180 / .pi, best!.2 * 180 / .pi)
         }
-        let rest = (-75.0 + tilt, -15.0 + tilt)
-        let lift = (-80.0 + tilt, -60.0 + tilt)
+        let rest = (restAngles.0 + tilt, restAngles.1 + tilt)
         let over = (-105.0 + tilt, -135.0 + tilt)
         let groundSnack = CGPoint(x: toScreen(snackX(step)), y: groundY(snackX(step)) - snackSize / 2)
-        let grab = ik(CGPoint(x: groundSnack.x, y: groundSnack.y - (clawOpenGrabY - clawOpenJoint.y) * c))
+        func wristOf(_ p: (Double, Double)) -> CGPoint {
+            CGPoint(x: base.x + L * CGFloat(cos(p.0 * .pi / 180) + cos(p.1 * .pi / 180)),
+                    y: base.y + L * CGFloat(sin(p.0 * .pi / 180) + sin(p.1 * .pi / 180)))
+        }
+        func lerpPoint(_ a: CGPoint, _ b: CGPoint, _ p: Double) -> CGPoint {
+            let q = CGFloat(smooth(p)); return CGPoint(x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q)
+        }
+        let restWrist = wristOf(rest)
+        // Grab: the open claw's fingers around the snack, straight below where it hangs at rest
+        let holdOffset = CGPoint(x: (clawHold.x - clawJoint.x) * c, y: (clawHold.y - clawJoint.y) * c)
+        let grabWrist = CGPoint(x: groundSnack.x - holdOffset.x, y: groundSnack.y - holdOffset.y)
+        let grab = ik(grabWrist)
+        // Back up to resting height, straight above the snack
+        let raisedWrist = CGPoint(x: grabWrist.x, y: restWrist.y)
+        let raised = ik(raisedWrist)
         let dropPoint = roverPoint(basketCenterX, basketRimY)
-        let drop = ik(CGPoint(x: dropPoint.x, y: dropPoint.y - snackSize * 0.65 - (clawClosedGrabY - clawClosedJoint.y) * c))
+        let drop = ik(CGPoint(x: dropPoint.x - holdOffset.x, y: dropPoint.y - snackSize * 0.65 - holdOffset.y))
 
         var pose = rest
         if moving && step < total {
             if kk < driveEnd { pose = rest }
-            else if kk < reachEnd { pose = blend(rest, grab, seg(kk, driveEnd, reachEnd)) }
+            // straight down onto the snack (the wrist moves on a vertical line; the joints follow)
+            else if kk < reachEnd { pose = ik(lerpPoint(restWrist, grabWrist, seg(kk, driveEnd, reachEnd))) }
             else if kk < liftStart { pose = grab }
-            else if kk < liftEnd { pose = blend(grab, lift, seg(kk, liftStart, liftEnd)) }
-            else if kk < overEnd { pose = blend(lift, over, seg(kk, liftEnd, overEnd)) }
+            // straight back up with it
+            else if kk < liftEnd { pose = ik(lerpPoint(grabWrist, raisedWrist, seg(kk, liftStart, liftEnd))) }
+            // then swing over the cockpit
+            else if kk < overEnd { pose = blend(raised, over, seg(kk, liftEnd, overEnd)) }
             else if kk < dropEnd { pose = blend(over, drop, seg(kk, overEnd, dropEnd)) }
             else if kk < backStart { pose = drop }
             else if kk < backMid { pose = blend(drop, over, seg(kk, backStart, backMid)) }
@@ -916,9 +943,14 @@ private struct MoonRoverScene: View {
         }
         let elbow = CGPoint(x: base.x + L * CGFloat(cos(pose.0 * .pi / 180)), y: base.y + L * CGFloat(sin(pose.0 * .pi / 180)))
         let wrist = CGPoint(x: elbow.x + L * CGFloat(cos(pose.1 * .pi / 180)), y: elbow.y + L * CGFloat(sin(pose.1 * .pi / 180)))
-        let clawClosed = moving && kk >= grabAt && kk < releaseAt && step < total
-        let holding = clawClosed
-        let held = CGPoint(x: wrist.x, y: wrist.y + (clawClosedGrabY - clawClosedJoint.y) * c)
+        let holding = moving && kk >= grabAt && kk < releaseAt && step < total
+        let held = CGPoint(x: wrist.x + holdOffset.x, y: wrist.y + holdOffset.y)
+        // Fingers: close onto the snack until they touch its edge, hold, then open to let it drop
+        var fingerAngle = 0.0
+        if moving && step < total && kk >= reachEnd {
+            let grip = gripAngle(snackIndex: step)
+            fingerAngle = kk < releaseAt ? grip * smooth(seg(kk, reachEnd, gripEnd)) : grip * (1 - smooth(seg(kk, releaseAt, openEnd)))
+        }
 
         // MARK: Basket
         let landed = moving && kk >= landAt && step < total
@@ -1016,17 +1048,22 @@ private struct MoonRoverScene: View {
                 .frame(width: snackSize, height: snackSize)
                 .position(held)
                 .opacity(holding ? 1 : 0)
-            if let open = config.craneClawOpenAsset, let closed = config.craneClawClosedAsset {
-                RemoteImage(filename: open)
-                    .frame(width: clawOpenSize.width * c, height: clawOpenSize.height * c)
-                    .position(x: wrist.x + (clawOpenSize.width / 2 - clawOpenJoint.x) * c,
-                              y: wrist.y + (clawOpenSize.height / 2 - clawOpenJoint.y) * c)
-                    .opacity(clawClosed ? 0 : 1)
-                RemoteImage(filename: closed)
-                    .frame(width: clawClosedSize.width * c, height: clawClosedSize.height * c)
-                    .position(x: wrist.x + (clawClosedSize.width / 2 - clawClosedJoint.x) * c,
-                              y: wrist.y + (clawClosedSize.height / 2 - clawClosedJoint.y) * c)
-                    .opacity(clawClosed ? 1 : 0)
+            if let body = config.craneClawBodyAsset, let fingers = config.craneFingerAssets, fingers.count == 2 {
+                let clawCenter = CGPoint(x: wrist.x + (clawSize.width / 2 - clawJoint.x) * c,
+                                         y: wrist.y + (clawSize.height / 2 - clawJoint.y) * c)
+                RemoteImage(filename: fingers[0])
+                    .frame(width: clawSize.width * c, height: clawSize.height * c)
+                    .rotationEffect(.degrees(-fingerAngle),
+                                    anchor: UnitPoint(x: fingerPivotL.x / clawSize.width, y: fingerPivotL.y / clawSize.height))
+                    .position(clawCenter)
+                RemoteImage(filename: fingers[1])
+                    .frame(width: clawSize.width * c, height: clawSize.height * c)
+                    .rotationEffect(.degrees(fingerAngle),
+                                    anchor: UnitPoint(x: fingerPivotR.x / clawSize.width, y: fingerPivotR.y / clawSize.height))
+                    .position(clawCenter)
+                RemoteImage(filename: body)
+                    .frame(width: clawSize.width * c, height: clawSize.height * c)
+                    .position(clawCenter)
             }
 
             // Sparkles when a snack lands in the basket, and a big burst at the end
@@ -1041,6 +1078,13 @@ private struct MoonRoverScene: View {
                     .frame(width: size.width, height: size.height)
             }
         }
+    }
+
+    /// How far (degrees) the fingers turn before they touch snack i. Measured from the art (each snack's real
+    /// outline against the fingers, at this snack-to-claw size), so the claw pinches it exactly.
+    private func gripAngle(snackIndex i: Int) -> Double {
+        let angles = config.snackGripAngles ?? []
+        return angles.isEmpty ? 18 : angles[i % angles.count]
     }
 
     /// Blend two joint poses, each angle along its shortest way round

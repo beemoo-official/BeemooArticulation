@@ -1,0 +1,18 @@
+# BEEMOO local backend.
+#
+#   Start (and keep running in the background):   docker compose up -d
+#   See the server log:                            docker compose logs -f backend
+#   Stop:                                          docker compose down
+#   After changing requirements.txt:               docker compose up -d --build
+#
+# The backend folder is mounted live, so code edits, the SQLite database and new media files are picked up
+# without rebuilding (Django's dev server reloads on code changes). "restart: unless-stopped" brings the server
+# back by itself whenever Docker Desktop starts, e.g. after the Mac restarts.
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    restart: unless-stopped

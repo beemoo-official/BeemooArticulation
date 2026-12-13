@@ -1,0 +1,6 @@
+# Not needed inside the image (the folder is mounted live by compose.yaml anyway)
+.venv
+**/__pycache__
+**/*.pyc
+db.sqlite3.bak*
+media

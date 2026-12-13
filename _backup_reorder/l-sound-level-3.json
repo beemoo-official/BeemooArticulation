@@ -1,0 +1,125 @@
+{
+  "activityId": "l-sound-level-3",
+  "version": 1,
+  "title": "Beginning L Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "spaceWords",
+      "concept": "L",
+      "text": "A hungry alien! Say the words to give it a snack!",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "L-INI-01",
+          "targetWord": "leaf",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Leaf.png",
+          "audioText": "Say leaf."
+        },
+        {
+          "stimulusId": "L-INI-02",
+          "targetWord": "lion",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lion.png",
+          "audioText": "Say lion."
+        },
+        {
+          "stimulusId": "L-INI-03",
+          "targetWord": "lemon",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lemon.png",
+          "audioText": "Say lemon."
+        },
+        {
+          "stimulusId": "L-INI-04",
+          "targetWord": "ladder",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Ladder.png",
+          "audioText": "Say ladder.",
+          "alsoAccept": [
+            "latter"
+          ]
+        },
+        {
+          "stimulusId": "L-INI-05",
+          "targetWord": "lamp",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lamp.png",
+          "audioText": "Say lamp."
+        },
+        {
+          "stimulusId": "L-INI-06",
+          "targetWord": "log",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Log.png",
+          "audioText": "Say log."
+        },
+        {
+          "stimulusId": "L-INI-07",
+          "targetWord": "lamb",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lamb.png",
+          "audioText": "Say lamb.",
+          "alsoAccept": [
+            "lam"
+          ]
+        },
+        {
+          "stimulusId": "L-INI-08",
+          "targetWord": "lips",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lips.png",
+          "audioText": "Say lips."
+        },
+        {
+          "stimulusId": "L-INI-09",
+          "targetWord": "lake",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Lake.png",
+          "audioText": "Say lake."
+        },
+        {
+          "stimulusId": "L-INI-10",
+          "targetWord": "leg",
+          "targetPosition": "initial",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Leg.png",
+          "audioText": "Say leg."
+        }
+      ],
+      "spaceWords": {
+        "kind": "feedAlien",
+        "backgroundAsset": "l-sound/space/space_background.png",
+        "backgroundAnchorY": 1,
+        "startButtonText": "Feed it!",
+        "alienAsset": "l-sound/games/alien_v2.png",
+        "alienOpenAsset": "l-sound/games/alien_open_v2.png",
+        "alienChewAsset": "l-sound/games/alien_chew_v2.png",
+        "alienAspect": 0.8405,
+        "alienMouthX": 0.55,
+        "alienMouthY": 0.58,
+        "bowlAsset": "l-sound/games/snack_bowl.png",
+        "bowlFrontAsset": "l-sound/games/snack_bowl_front.png",
+        "bowlAspect": 1.8122,
+        "snackAssets": [
+          "l-sound/games/snack_star_cookie.png",
+          "l-sound/games/snack_moon_cheese.png",
+          "l-sound/games/snack_donut.png",
+          "l-sound/games/snack_berry.png",
+          "l-sound/games/snack_popsicle.png",
+          "l-sound/games/snack_planet_candy.png"
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "L"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
-django>=6.1
-djangorestframework>=3.18
-django-cors-headers>=4.9
-drf-spectacular>=0.30
-Pillow>=13.0
+django==6.1.2
+djangorestframework==3.18.3
+django-cors-headers==4.9.0
+drf-spectacular==0.30.0
+Pillow==13.0.0

@@ -12,7 +12,7 @@
       "n": 1,
       "type": "spaceWords",
       "concept": "L",
-      "text": "A hungry alien! Say the words to give it a snack!",
+      "text": "Asteroids ahead! Say the words to blast them away!",
       "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
       "stimuli": [
         {
@@ -93,26 +93,17 @@
         }
       ],
       "spaceWords": {
-        "kind": "feedAlien",
-        "backgroundAsset": "l-sound/space/space_background.png",
-        "backgroundAnchorY": 1,
-        "startButtonText": "Feed it!",
-        "alienAsset": "l-sound/games/alien_v2.png",
-        "alienOpenAsset": "l-sound/games/alien_open_v2.png",
-        "alienChewAsset": "l-sound/games/alien_chew_v2.png",
-        "alienAspect": 0.8405,
-        "alienMouthX": 0.55,
-        "alienMouthY": 0.58,
-        "bowlAsset": "l-sound/games/snack_bowl.png",
-        "bowlFrontAsset": "l-sound/games/snack_bowl_front.png",
-        "bowlAspect": 1.8122,
-        "snackAssets": [
-          "l-sound/games/snack_star_cookie.png",
-          "l-sound/games/snack_moon_cheese.png",
-          "l-sound/games/snack_donut.png",
-          "l-sound/games/snack_berry.png",
-          "l-sound/games/snack_popsicle.png",
-          "l-sound/games/snack_planet_candy.png"
+        "kind": "asteroidBlast",
+        "backgroundAsset": "l-sound/games/deep_space_tile.jpg",
+        "startButtonText": "Blast off!",
+        "shipAsset": "l-sound/games/spaceship.png",
+        "shipAspect": 1.562,
+        "shipMuzzleX": 0.995,
+        "shipMuzzleY": 0.62,
+        "asteroidAssets": [
+          "l-sound/games/asteroid_1.png",
+          "l-sound/games/asteroid_2.png",
+          "l-sound/games/asteroid_3.png"
         ]
       }
     },

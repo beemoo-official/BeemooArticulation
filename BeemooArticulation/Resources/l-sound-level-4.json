@@ -1,7 +1,7 @@
 {
   "activityId": "l-sound-level-4",
   "version": 1,
-  "title": "Final L Words",
+  "title": "Middle L Words",
   "umbrella": "clear-speech",
   "orientation": "landscape",
   "concepts": [
@@ -12,116 +12,113 @@
       "n": 1,
       "type": "spaceWords",
       "concept": "L",
-      "text": "Asteroids ahead! Say the words to blast them away!",
+      "text": "We landed! Drive the rover and collect snacks for the alien!",
       "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
       "stimuli": [
         {
-          "stimulusId": "L-FIN-01",
-          "targetWord": "ball",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Ball.png",
-          "audioText": "Say ball.",
-          "alsoAccept": [
-            "bawl"
-          ]
+          "stimulusId": "L-MED-01",
+          "targetWord": "balloon",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Balloon.png",
+          "audioText": "Say balloon."
         },
         {
-          "stimulusId": "L-FIN-02",
-          "targetWord": "bell",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Bell.png",
-          "audioText": "Say bell.",
-          "alsoAccept": [
-            "belle"
-          ]
+          "stimulusId": "L-MED-02",
+          "targetWord": "pillow",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Pillow.png",
+          "audioText": "Say pillow."
         },
         {
-          "stimulusId": "L-FIN-03",
-          "targetWord": "doll",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Doll.png",
-          "audioText": "Say doll.",
-          "alsoAccept": [
-            "dahl"
-          ]
+          "stimulusId": "L-MED-03",
+          "targetWord": "yellow",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Yellow.png",
+          "audioText": "Say yellow."
         },
         {
-          "stimulusId": "L-FIN-04",
-          "targetWord": "shell",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Shell.png",
-          "audioText": "Say shell.",
-          "alsoAccept": [
-            "she'll"
-          ]
+          "stimulusId": "L-MED-04",
+          "targetWord": "jelly",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Jelly.png",
+          "audioText": "Say jelly."
         },
         {
-          "stimulusId": "L-FIN-05",
-          "targetWord": "nail",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Nail.png",
-          "audioText": "Say nail."
+          "stimulusId": "L-MED-05",
+          "targetWord": "melon",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Melon.png",
+          "audioText": "Say melon."
         },
         {
-          "stimulusId": "L-FIN-06",
-          "targetWord": "tail",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Tail.png",
-          "audioText": "Say tail.",
-          "alsoAccept": [
-            "tale"
-          ]
+          "stimulusId": "L-MED-06",
+          "targetWord": "salad",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Salad.png",
+          "audioText": "Say salad."
         },
         {
-          "stimulusId": "L-FIN-07",
-          "targetWord": "mail",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Mail.png",
-          "audioText": "Say mail.",
-          "alsoAccept": [
-            "male"
-          ]
+          "stimulusId": "L-MED-07",
+          "targetWord": "olive",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Olive.png",
+          "audioText": "Say olive."
         },
         {
-          "stimulusId": "L-FIN-08",
-          "targetWord": "wheel",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Wheel.png",
-          "audioText": "Say wheel.",
-          "alsoAccept": [
-            "we'll"
-          ]
+          "stimulusId": "L-MED-08",
+          "targetWord": "family",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Family.png",
+          "audioText": "Say family."
         },
         {
-          "stimulusId": "L-FIN-09",
-          "targetWord": "seal",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Seal.png",
-          "audioText": "Say seal."
+          "stimulusId": "L-MED-09",
+          "targetWord": "umbrella",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Umbrella.png",
+          "audioText": "Say umbrella."
         },
         {
-          "stimulusId": "L-FIN-10",
-          "targetWord": "pail",
-          "targetPosition": "final",
-          "wordImage": "l-sound/words/final/BEEMOO_Final_L_Pail.png",
-          "audioText": "Say pail.",
-          "alsoAccept": [
-            "pale"
-          ]
+          "stimulusId": "L-MED-10",
+          "targetWord": "elephant",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "audioText": "Say elephant."
         }
       ],
       "spaceWords": {
-        "kind": "asteroidBlast",
-        "backgroundAsset": "l-sound/games/deep_space_tile.jpg",
-        "startButtonText": "Blast off!",
-        "shipAsset": "l-sound/games/spaceship.png",
-        "shipAspect": 1.562,
-        "shipMuzzleX": 0.995,
-        "shipMuzzleY": 0.62,
-        "asteroidAssets": [
-          "l-sound/games/asteroid_1.png",
-          "l-sound/games/asteroid_2.png",
-          "l-sound/games/asteroid_3.png"
+        "kind": "moonRover",
+        "backgroundAsset": "l-sound/games/deep_space_background.png",
+        "startButtonText": "Let's drive!",
+        "roverAsset": "l-sound/games/moon_rover_v2.png",
+        "roverAspect": 1.248,
+        "snackAssets": [
+          "l-sound/games/snack_star_cookie.png",
+          "l-sound/games/snack_moon_cheese.png",
+          "l-sound/games/snack_donut.png",
+          "l-sound/games/snack_berry.png",
+          "l-sound/games/snack_popsicle.png",
+          "l-sound/games/snack_planet_candy.png"
+        ],
+        "roverWheelAsset": "l-sound/games/moon_rover_wheel_v2.png",
+        "roverBasketFrontAsset": "l-sound/games/moon_rover_basket_front.png",
+        "craneArmAssets": [
+          "l-sound/games/crane_arm_left.png",
+          "l-sound/games/crane_arm_mid.png",
+          "l-sound/games/crane_arm_right.png"
+        ],
+        "craneClawBodyAsset": "l-sound/games/crane_claw_body.png",
+        "craneFingerAssets": [
+          "l-sound/games/crane_finger_left.png",
+          "l-sound/games/crane_finger_right.png"
+        ],
+        "snackGripAngles": [
+          15.5,
+          15.5,
+          17.5,
+          19.0,
+          31.0,
+          14.0
         ]
       }
     },

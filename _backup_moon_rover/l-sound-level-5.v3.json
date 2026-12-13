@@ -1,0 +1,120 @@
+{
+  "activityId": "l-sound-level-5",
+  "version": 1,
+  "title": "Middle L Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "L"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "spaceWords",
+      "concept": "L",
+      "text": "We landed! Drive the rover and collect snacks for the alien!",
+      "mascotAsset": "l-sound/space/BEEMOO_L_Astronaut_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "L-MED-01",
+          "targetWord": "balloon",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Balloon.png",
+          "audioText": "Say balloon."
+        },
+        {
+          "stimulusId": "L-MED-02",
+          "targetWord": "pillow",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Pillow.png",
+          "audioText": "Say pillow."
+        },
+        {
+          "stimulusId": "L-MED-03",
+          "targetWord": "yellow",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Yellow.png",
+          "audioText": "Say yellow."
+        },
+        {
+          "stimulusId": "L-MED-04",
+          "targetWord": "jelly",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Jelly.png",
+          "audioText": "Say jelly."
+        },
+        {
+          "stimulusId": "L-MED-05",
+          "targetWord": "melon",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Melon.png",
+          "audioText": "Say melon."
+        },
+        {
+          "stimulusId": "L-MED-06",
+          "targetWord": "salad",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Salad.png",
+          "audioText": "Say salad."
+        },
+        {
+          "stimulusId": "L-MED-07",
+          "targetWord": "olive",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Olive.png",
+          "audioText": "Say olive."
+        },
+        {
+          "stimulusId": "L-MED-08",
+          "targetWord": "family",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Family.png",
+          "audioText": "Say family."
+        },
+        {
+          "stimulusId": "L-MED-09",
+          "targetWord": "umbrella",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Umbrella.png",
+          "audioText": "Say umbrella."
+        },
+        {
+          "stimulusId": "L-MED-10",
+          "targetWord": "elephant",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "audioText": "Say elephant."
+        }
+      ],
+      "spaceWords": {
+        "kind": "moonRover",
+        "backgroundAsset": "l-sound/games/deep_space_background.png",
+        "startButtonText": "Let's drive!",
+        "roverAsset": "l-sound/games/moon_rover_v2.png",
+        "roverAspect": 1.248,
+        "snackAssets": [
+          "l-sound/games/snack_star_cookie.png",
+          "l-sound/games/snack_moon_cheese.png",
+          "l-sound/games/snack_donut.png",
+          "l-sound/games/snack_berry.png",
+          "l-sound/games/snack_popsicle.png",
+          "l-sound/games/snack_planet_candy.png"
+        ],
+        "roverWheelAsset": "l-sound/games/moon_rover_wheel_v2.png",
+        "roverBasketFrontAsset": "l-sound/games/moon_rover_basket_front.png",
+        "craneArmAssets": [
+          "l-sound/games/crane_arm_left.png",
+          "l-sound/games/crane_arm_mid.png",
+          "l-sound/games/crane_arm_right.png"
+        ],
+        "craneClawOpenAsset": "l-sound/games/crane_claw_open.png",
+        "craneClawClosedAsset": "l-sound/games/crane_claw_closed.png"
+      }
+    },
+    {
+      "n": 2,
+      "type": "celebration",
+      "concept": "L"
+    }
+  ]
+}

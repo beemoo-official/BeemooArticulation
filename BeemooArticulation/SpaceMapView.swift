@@ -14,11 +14,11 @@ struct SpaceMapView: View {
         SpaceStop(level: 1, name: "Make the L Sound"),
         SpaceStop(level: 2, name: "Hear the L Sound"),
         SpaceStop(level: 3, name: "Beginning L Words"),
-        SpaceStop(level: 4, name: "Final L Words"),
-        SpaceStop(level: 5, name: "Middle L Words"),
+        SpaceStop(level: 4, name: "Middle L Words"),
+        SpaceStop(level: 5, name: "Final L Words"),
         SpaceStop(level: 6, name: "Beginning L Sentences"),
-        SpaceStop(level: 7, name: "Final L Sentences"),
-        SpaceStop(level: 8, name: "Middle L Sentences"),
+        SpaceStop(level: 7, name: "Middle L Sentences"),
+        SpaceStop(level: 8, name: "Final L Sentences"),
     ]
 
     // TODO: L progress store; for now BEEMOO waits at stop 1 like the R map
