@@ -60,6 +60,7 @@ struct ScreenConfig: Codable, Sendable, Identifiable {
     let lightStars: LightStarsConfig?
     let rocketLaunch: RocketLaunchConfig?
     let spaceWords: SpaceWordsConfig?
+    let farmSound: FarmSoundConfig?
 
     /// Optional scene background for games that support it (e.g. the R sentence levels use the beach).
     /// Without it each game keeps its own default background.
@@ -115,6 +116,7 @@ enum ScreenType: String, Codable, Sendable {
     case lightStars
     case rocketLaunch
     case spaceWords
+    case farmSound
 }
 
 // MARK: - Choice config

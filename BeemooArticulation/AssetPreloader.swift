@@ -154,11 +154,23 @@ final class AssetPreloader {
             if let mask = d.backgroundMotion?.maskAsset { paths.append(mask) }
         }
         if let ls = screen.lightStars { paths.append(ls.backgroundAsset) }
+        if let fs = screen.farmSound {
+            paths.append(fs.backgroundAsset)
+            paths += [fs.fenceAsset, fs.henAsset, fs.eggAsset, fs.basketAsset, fs.basketFrontAsset,
+                      fs.henSitAsset, fs.nestAsset, fs.nestFrontAsset, fs.haybaleAsset, fs.rampAsset,
+                      fs.towerAsset, fs.bladesAsset, fs.sailAsset, fs.hubCapAsset, fs.sackAsset,
+                      fs.stemAsset, fs.centerAsset, fs.petalAsset].compactMap { $0 }
+        }
         if let sw = screen.spaceWords {
             paths.append(sw.backgroundAsset)
             paths += [sw.alienAsset, sw.alienOpenAsset, sw.alienChewAsset, sw.bowlAsset, sw.bowlFrontAsset,
                       sw.shipAsset, sw.roverAsset, sw.roverWheelAsset, sw.roverBasketFrontAsset,
-                      sw.craneClawBodyAsset].compactMap { $0 }
+                      sw.craneClawBodyAsset, sw.carrotAsset, sw.soilAsset, sw.crateAsset, sw.crateFrontAsset,
+                      sw.stemAsset, sw.centerAsset, sw.petalAsset].compactMap { $0 }
+            paths += (sw.scarecrowStages ?? []) + (sw.scarecrowPieces ?? []) + (sw.scarecrowIcons ?? [])
+            paths += [sw.scarecrowAsset, sw.wagonAsset, sw.wagonFrontAsset, sw.crowUpAsset, sw.crowDownAsset].compactMap { $0 }
+            paths += (sw.harvestCrops ?? []).map(\.asset)
+            paths += (sw.farmAnimals ?? []).flatMap { [$0.asset, $0.eatAsset] }
             paths += (sw.craneArmAssets ?? []) + (sw.craneFingerAssets ?? [])
             paths += (sw.snackAssets ?? []) + (sw.asteroidAssets ?? [])
         }

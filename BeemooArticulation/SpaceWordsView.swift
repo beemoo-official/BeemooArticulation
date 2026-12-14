@@ -44,6 +44,47 @@ struct SpaceWordsConfig: Codable, Sendable {
     let craneClawBodyAsset: String?   // claw without its fingers
     let craneFingerAssets: [String]?  // left and right finger, same canvas as the body, animated to pinch
     let snackGripAngles: [Double]?    // how far (degrees) the claw fingers close on each snack before touching it
+
+    // harvestCarrots (farm)
+    let carrotAsset: String?
+    let carrotAspect: Double?
+    let soilAsset: String?
+    let soilAspect: Double?
+    let soilTopY: Double?             // where the soil's surface is, fraction of the soil picture's height
+    let crateAsset: String?
+    let crateAspect: Double?
+    let crateFrontAsset: String?
+    let crateFrontRect: [Double]?     // x, y, w, h fractions of the crate picture
+    let crateInside: [Double]?        // x0, x1 of the opening and the floor y (fractions)
+
+    // buildScarecrow (farm): one full picture per dressing stage (stages.count == pieces.count + 1); each piece is
+    // cut out of its stage picture and flies from the dress-up box (the crate) to its rect on the scarecrow
+    let scarecrowStages: [String]?
+    let scarecrowAspect: Double?
+    let scarecrowPieces: [String]?
+    let scarecrowIcons: [String]?         // compact icons for the board (same order as the pieces)
+    let scarecrowPieceRects: [[Double]]?  // x, y, w, h fractions of the stage picture, one per piece
+
+    // harvestField + feedAnimals (farm): the same crops, in the same order, are picked and then fed
+    let harvestCrops: [FarmCrop]?
+    let scarecrowAsset: String?           // the finished scarecrow, standing guard over the field
+    let wagonAsset: String?
+    let wagonAspect: Double?
+    let wagonFrontAsset: String?
+    let wagonInside: [Double]?            // x0, x1 of the wagon's box and the y crops rest at (fractions)
+    let crowUpAsset: String?
+    let crowDownAsset: String?
+    let crowAspect: Double?
+    let crowSteps: [Int]?                 // which words (0-based) a crow tries to steal the crop on
+    let farmAnimals: [FarmAnimal]?
+
+    // growSunflower (farm)
+    let stemAsset: String?
+    let stemAspect: Double?
+    let stemTop: [Double]?            // where the flower head sits on the stem picture (fractions)
+    let centerAsset: String?
+    let petalAsset: String?
+    let petalAspect: Double?
 }
 
 // MARK: - Screen
@@ -95,6 +136,11 @@ struct SpaceWordsScreenView: View {
         switch config?.kind {
         case "feedAlien": return 1.6
         case "asteroidBlast": return 1.3
+        case "harvestCarrots": return 1.9
+        case "growSunflower": return 1.3
+        case "buildScarecrow": return 1.7
+        case "harvestField": return 2.0
+        case "feedAnimals": return 2.2
         case "moonRover": return 4.0   // drive up, crane reaches down, grabs, swings over, drops it in the basket
         default: return 1.05
         }
@@ -210,6 +256,22 @@ struct SpaceWordsScreenView: View {
         case "moonRover":
             MoonRoverScene(config: config, region: region, size: size, step: step, total: total, k: k, t: t,
                            finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
+        case "harvestCarrots":
+            HarvestCarrotsScene(config: config, region: region, step: step, total: total, k: k, t: t,
+                                finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
+        case "harvestField":
+            HarvestFieldScene(config: config, region: region, step: step, total: total, k: k, t: t,
+                              finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
+        case "feedAnimals":
+            FeedAnimalsScene(config: config, region: region, step: step, total: total, k: k, t: t,
+                             sinceStep: stepStartedAt.map { now.timeIntervalSince($0) } ?? t,
+                             finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
+        case "buildScarecrow":
+            ScarecrowScene(config: config, region: region, step: step, total: total, k: k, t: t,
+                           finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
+        case "growSunflower":
+            GrowSunflowerScene(config: config, region: region, step: step, total: total, k: k, t: t,
+                               finished: finishedAt.map { now.timeIntervalSince($0) }, reduceMotion: reduceMotion)
         default:
             EmptyView()
         }
@@ -1234,5 +1296,793 @@ private struct RoverDust: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Harvest the Carrots
+
+/// A row of carrots planted in soil (only their leafy tops show). Each word: the next carrot wobbles, pops out
+/// of the ground with a puff of dirt, and arcs into the crate, where the carrots pile up.
+private struct HarvestCarrotsScene: View {
+    let config: SpaceWordsConfig
+    let region: CGRect
+    let step: Int
+    let total: Int
+    let k: Double?
+    let t: Double
+    let finished: Double?
+    let reduceMotion: Bool
+
+    var body: some View {
+        let kk = k ?? 0
+        let carrotAspect = CGFloat(config.carrotAspect ?? 0.5)
+        let soilAspect = CGFloat(config.soilAspect ?? 3)
+        // Crate bottom-right, soil row across the rest
+        let crateH = region.height * 0.34
+        let crateW = crateH * CGFloat(config.crateAspect ?? 1.2)
+        let crate = CGRect(x: region.maxX - crateW, y: region.maxY - crateH - region.height * 0.04, width: crateW, height: crateH)
+        let soilW = region.width - crateW * 0.95
+        let soilH = min(soilW / soilAspect, region.height * 0.3)
+        let soil = CGRect(x: region.minX, y: region.maxY - soilH - region.height * 0.02, width: soilW, height: soilH)
+        let surfaceY = soil.minY + soil.height * CGFloat(config.soilTopY ?? 0.3)
+        let carrotH = min(region.height * 0.36, soilW / CGFloat(total) / carrotAspect * 1.25)
+        let carrotW = carrotH * carrotAspect
+        let showing = carrotH * 0.32           // how much of a planted carrot shows (its leaves)
+        func plantX(_ i: Int) -> CGFloat { soil.minX + soil.width * (CGFloat(i) + 0.5) / CGFloat(total) }
+        // pile slots inside the crate
+        let inside = config.crateInside ?? [0.15, 0.85, 0.55]
+        func slot(_ j: Int) -> CGPoint {
+            let perRow = 4, col = j % perRow, row = j / perRow
+            let x0 = crate.minX + crate.width * CGFloat(inside[0]), x1 = crate.minX + crate.width * CGFloat(inside[1])
+            let x = x0 + (x1 - x0) * (CGFloat(col) + 0.5 + (row % 2 == 0 ? 0 : 0.35)) / CGFloat(perRow)
+            let y = crate.minY + crate.height * CGFloat(inside[2]) - CGFloat(row) * carrotH * 0.16
+            return CGPoint(x: x, y: y)
+        }
+        let picked = step + ((k != nil && kk >= 0.85 && step < total) ? 1 : 0)
+
+        return ZStack(alignment: .topLeading) {
+            // Planted carrots (behind the soil, so only their tops show), the next one wiggles
+            ForEach(0..<total, id: \.self) { i in
+                let isNext = i == step && k == nil && finished == nil
+                let wig = isNext && !reduceMotion ? sin(t * 9) * 6 : 0
+                RemoteImage(filename: config.carrotAsset ?? "")
+                    .scaledToFit()
+                    .frame(width: carrotW, height: carrotH)
+                    .rotationEffect(.degrees(wig), anchor: .bottom)
+                    .position(x: plantX(i), y: surfaceY - showing + carrotH / 2)
+                    .opacity(i > step || (i == step && !(k != nil && kk > 0.18)) ? 1 : 0)
+            }
+            RemoteImage(filename: config.soilAsset ?? "")
+                .frame(width: soil.width, height: soil.height)
+                .position(x: soil.midX, y: soil.midY)
+
+            // Crate back, carrots in it, crate front
+            RemoteImage(filename: config.crateAsset ?? "")
+                .frame(width: crate.width, height: crate.height)
+                .position(x: crate.midX, y: crate.midY)
+            ForEach(0..<total, id: \.self) { j in
+                RemoteImage(filename: config.carrotAsset ?? "")
+                    .scaledToFit()
+                    .frame(width: carrotW * 0.8, height: carrotH * 0.8)
+                    .rotationEffect(.degrees(70 + noise(j, 3) * 40))
+                    .position(slot(j))
+                    .opacity(j < picked ? 1 : 0)
+            }
+            if let front = config.crateFrontAsset, let fr = config.crateFrontRect, fr.count == 4 {
+                RemoteImage(filename: front)
+                    .frame(width: crate.width * CGFloat(fr[2]), height: crate.height * CGFloat(fr[3]))
+                    .position(x: crate.minX + crate.width * CGFloat(fr[0] + fr[2] / 2),
+                              y: crate.minY + crate.height * CGFloat(fr[1] + fr[3] / 2))
+            }
+
+            // The carrot being pulled: wobble (0–0.18), pops up (0.18–0.45), arcs into the crate (0.45–0.85)
+            if let _ = k, step < total {
+                let start = CGPoint(x: plantX(step), y: surfaceY - showing + carrotH / 2)
+                let popped = CGPoint(x: start.x, y: surfaceY - carrotH * 0.62)
+                let end = slot(step)
+                let (pos, rot): (CGPoint, Double) = {
+                    if kk < 0.18 { return (start, reduceMotion ? 0 : sin(kk * 120) * 8) }
+                    if kk < 0.45 {
+                        let p = CGFloat(smooth(seg(kk, 0.18, 0.45)))
+                        return (CGPoint(x: start.x, y: start.y + (popped.y - start.y) * p), 0)
+                    }
+                    let p = CGFloat(seg(kk, 0.45, 0.85))
+                    let lift = sin(p * .pi) * region.height * 0.28
+                    return (CGPoint(x: popped.x + (end.x - popped.x) * p, y: popped.y + (end.y - popped.y) * p - lift),
+                            Double(p) * (70 + noise(step, 3) * 40))
+                }()
+                RemoteImage(filename: config.carrotAsset ?? "")
+                    .scaledToFit()
+                    .frame(width: carrotW, height: carrotH)
+                    .scaleEffect(kk < 0.45 ? 1 : 1 - 0.2 * CGFloat(seg(kk, 0.45, 0.85)))
+                    .rotationEffect(.degrees(rot))
+                    .position(pos)
+                    .opacity(kk < 0.85 ? 1 : 0)
+                // puff of dirt as it comes out
+                DirtPuff(center: CGPoint(x: start.x, y: surfaceY), size: carrotW, k: seg(kk, 0.18, 0.6))
+                    .frame(width: region.maxX + 100, height: region.maxY + 100)
+            }
+
+            if let f = finished, f < 1.8 {
+                Sparkles(center: CGPoint(x: crate.midX, y: crate.minY), radius: crate.width * 0.8, k: min(1, f / 1.5), count: 18,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FFB347"), Color(hex: "B6F28A")])
+                    .frame(width: region.maxX + 200, height: region.maxY + 200)
+            }
+        }
+    }
+}
+
+private struct DirtPuff: View {
+    let center: CGPoint
+    let size: CGFloat
+    let k: Double
+    var body: some View {
+        Canvas { ctx, _ in
+            guard k > 0, k < 1 else { return }
+            for i in 0..<10 {
+                let ang = -Double.pi * (0.1 + 0.8 * Double(i) / 9)
+                let d = size * CGFloat(0.3 + 1.1 * k) * CGFloat(0.7 + 0.6 * noise(i, 9))
+                let r = size * CGFloat(0.09 + 0.06 * noise(i, 4)) * CGFloat(1 - k * 0.6)
+                let c = CGPoint(x: center.x + cos(ang) * d, y: center.y + sin(ang) * d + CGFloat(k * k) * size * 0.6)
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                         with: .color(Color(hex: "8B5A2B").opacity(0.85 * (1 - k))))
+            }
+        }
+    }
+}
+
+// MARK: - Grow the Sunflower
+
+/// A sunflower stem in a pot with a smiling seed centre. Each word: a new petal unfolds around the centre (and
+/// the stem grows a little). With all petals out the sunflower blooms: it bobs happily and sparkles.
+private struct GrowSunflowerScene: View {
+    let config: SpaceWordsConfig
+    let region: CGRect
+    let step: Int
+    let total: Int
+    let k: Double?
+    let t: Double
+    let finished: Double?
+    let reduceMotion: Bool
+
+    var body: some View {
+        let kk = k ?? 0
+        let grown = Double(step) + (k != nil ? smooth(seg(kk, 0.1, 0.8)) : 0)       // petals so far (fractional)
+        let stemAspect = CGFloat(config.stemAspect ?? 0.45)
+        let growth = 0.82 + 0.18 * CGFloat(grown / Double(max(total, 1)))
+        let stemH = region.height * 0.78 * growth
+        let stemW = stemH * stemAspect
+        let stem = CGRect(x: region.midX - stemW / 2, y: region.maxY - stemH, width: stemW, height: stemH)
+        let topFrac = config.stemTop ?? [0.5, 0.02]
+        let head = CGPoint(x: stem.minX + stem.width * CGFloat(topFrac[0]), y: stem.minY + stem.height * CGFloat(topFrac[1]))
+        let centerD = region.height * 0.2
+        let petalL = centerD * 0.95
+        let petalW = petalL * CGFloat(config.petalAspect ?? 0.4)
+        let bob = finished.map { reduceMotion ? 0 : sin($0 * 5) * 6 } ?? (reduceMotion ? 0 : sin(t * 1.5) * 2)
+
+        return ZStack(alignment: .topLeading) {
+            RemoteImage(filename: config.stemAsset ?? "")
+                .frame(width: stem.width, height: stem.height)
+                .position(x: stem.midX, y: stem.midY)
+            ZStack {
+                // petals, each fully out, or unfolding (the newest)
+                ForEach(0..<total, id: \.self) { i in
+                    let p = min(1, max(0, grown - Double(i)))
+                    let ang = Double(i) / Double(total) * 360
+                    RemoteImage(filename: config.petalAsset ?? "")
+                        .frame(width: petalW, height: petalL)
+                        .scaleEffect(CGFloat(p < 1 ? 0.2 + 0.8 * p + 0.15 * sin(p * .pi) : 1), anchor: .bottom)
+                        .offset(y: -(centerD * 0.42 + petalL / 2))
+                        .rotationEffect(.degrees(ang + (p < 1 ? (1 - p) * -25 : 0)))
+                        .opacity(p > 0 ? 1 : 0)
+                }
+                RemoteImage(filename: config.centerAsset ?? "")
+                    .frame(width: centerD, height: centerD)
+                    .scaleEffect(1 + (k != nil ? 0.08 * sin(seg(kk, 0.1, 0.5) * .pi) : 0))
+            }
+            .rotationEffect(.degrees(bob))
+            .position(head)
+
+            if let _ = k, step < total, kk > 0.6 {
+                let ang = Double(step) / Double(total) * 2 * .pi - .pi / 2
+                let tip = CGPoint(x: head.x + cos(ang) * (centerD * 0.42 + petalL), y: head.y + sin(ang) * (centerD * 0.42 + petalL))
+                Sparkles(center: tip, radius: petalL * 0.5, k: seg(kk, 0.6, 1), count: 8,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FFFFFF"), Color(hex: "B6F28A")])
+                    .frame(width: region.maxX + 200, height: region.maxY + 200)
+            }
+            if let f = finished, f < 2 {
+                Sparkles(center: head, radius: centerD * 2.2, k: min(1, f / 1.6), count: 24,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FF9ED2"), Color(hex: "B6F28A")])
+                    .frame(width: region.maxX + 200, height: region.maxY + 200)
+            }
+        }
+    }
+}
+
+// MARK: - Build a Scarecrow (farm)
+
+/// The scarecrow stands firmly in the field (he never sways or moves). Beside him a wooden board holds all ten
+/// pieces (straw, head, shirt, overalls, face, hat, bandana, gloves, patches, sunflower), two columns of five,
+/// like the pirate and astronaut games. The next piece glows; each word it flies from the board along an arc,
+/// growing into the exact spot it belongs and blending into the worn piece as it lands, with a star poof.
+/// Used pieces stay dimmed on the board with a green check.
+private struct ScarecrowScene: View {
+    let config: SpaceWordsConfig
+    let region: CGRect
+    let step: Int
+    let total: Int
+    let k: Double?
+    let t: Double
+    let finished: Double?
+    let reduceMotion: Bool
+
+    private let landAt = 0.72
+
+    var body: some View {
+        let R = region
+        let stages = config.scarecrowStages ?? []
+        let pieces = config.scarecrowPieces ?? []
+        let icons = config.scarecrowIcons ?? pieces
+        let rects = config.scarecrowPieceRects ?? []
+        let n = min(pieces.count, icons.count, rects.count)
+
+        // Board (left) and scarecrow (right)
+        let boardH = R.height * 0.8
+        let boardW = min(R.width * 0.36, boardH * 0.5)
+        let board = CGRect(x: R.minX + R.width * 0.03, y: R.minY + (R.height - boardH) * 0.55, width: boardW, height: boardH)
+        let cell = min(boardW / 2, boardH / 5)
+        let iconSize = cell * 0.82
+        func slot(_ i: Int) -> CGPoint {
+            CGPoint(x: board.minX + boardW * (i < 5 ? 0.27 : 0.73), y: board.minY + boardH * (0.1 + 0.8 * (CGFloat(i % 5) + 0.5) / 5))
+        }
+        let aspect = CGFloat(config.scarecrowAspect ?? 0.667)
+        let areaX = board.maxX + R.width * 0.03
+        let areaW = R.maxX - areaX - R.width * 0.02
+        var sh = R.height * 0.92
+        if sh * aspect > areaW { sh = areaW / aspect }
+        let sw = sh * aspect
+        let ground = R.maxY - R.height * 0.02
+        let crow = CGRect(x: areaX + (areaW - sw) / 2, y: ground - sh, width: sw, height: sh)
+        func target(_ j: Int) -> CGRect {
+            guard j < rects.count, rects[j].count == 4 else { return CGRect(x: crow.midX, y: crow.midY, width: 1, height: 1) }
+            let r = rects[j]
+            return CGRect(x: crow.minX + sw * CGFloat(r[0]), y: crow.minY + sh * CGFloat(r[1]),
+                          width: sw * CGFloat(r[2]), height: sh * CGFloat(r[3]))
+        }
+
+        let kk = k ?? 0
+        let animating = k != nil
+        let landed = animating && kk >= landAt
+        let shown = max(0, min(stages.count - 1, step + (landed ? 1 : 0)))
+        let flyingIndex: Int? = animating && !landed && step < n ? step : nil
+        let pulse: CGFloat = reduceMotion ? 1 : CGFloat(0.94 + 0.12 * (sin(t * 4.5) + 1) / 2)
+
+        return ZStack(alignment: .topLeading) {
+            // The wooden board with all the pieces
+            FarmPieceBoard()
+                .frame(width: board.width, height: board.height)
+                .position(x: board.midX, y: board.midY)
+            ForEach(0..<n, id: \.self) { i in
+                let used = i < step || i == flyingIndex || (i == step && landed)
+                let isNext = i == step && !animating && finished == nil
+                ZStack {
+                    if isNext {
+                        Circle()
+                            .fill(RadialGradient(colors: [Color.white.opacity(0.95), Color.white.opacity(0.45), Color.white.opacity(0)],
+                                                 center: .center, startRadius: 0, endRadius: iconSize * 0.62))
+                            .overlay(Circle().strokeBorder(Color(hex: "F2A900"), lineWidth: max(2.5, iconSize * 0.05)))
+                            .shadow(color: Color(hex: "F2A900").opacity(0.8), radius: 6)
+                            .frame(width: iconSize * 1.15, height: iconSize * 1.15)
+                            .scaleEffect(pulse)
+                    }
+                    RemoteImage(filename: icons[i])
+                        .frame(width: iconSize, height: iconSize)
+                        .scaleEffect(isNext ? 1.1 : 1)
+                        .opacity(i == flyingIndex ? 0 : (used ? 0.3 : 1))
+                    if used && i != flyingIndex {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: iconSize * 0.32, weight: .bold))
+                            .foregroundStyle(.white, Color(hex: "2FAE5B"))
+                            .offset(x: iconSize * 0.36, y: iconSize * 0.3)
+                    }
+                }
+                .position(slot(i))
+            }
+
+            // The scarecrow: rooted to the spot, one picture per stage
+            if shown < stages.count {
+                RemoteImage(filename: stages[shown])
+                    .frame(width: crow.width, height: crow.height)
+                    .position(x: crow.midX, y: crow.midY)
+            }
+
+            // The piece in flight: icon on the board -> grows along an arc into its exact spot, blending into the
+            // worn cut-out so it lands looking exactly like the next stage picture
+            if let i = flyingIndex {
+                let p = smooth(seg(kk, 0.04, landAt))
+                let start = slot(i), end = target(i)
+                let control = CGPoint(x: (start.x + end.midX) / 2, y: min(start.y, end.midY) - R.height * 0.2)
+                let u = CGFloat(1 - p), tt = CGFloat(p)
+                let x = u * u * start.x + 2 * u * tt * control.x + tt * tt * end.midX
+                let y = u * u * start.y + 2 * u * tt * control.y + tt * tt * end.midY
+                let g = CGFloat(smooth(p))
+                let pop = 1 + 0.1 * CGFloat(sin(.pi * p))
+                // the icon is square; the worn piece has its own shape
+                let w = (iconSize + (end.width - iconSize) * g) * pop
+                let h = (iconSize + (end.height - iconSize) * g) * pop
+                let blend = smooth(seg(p, 0.55, 1))
+                ZStack {
+                    RemoteImage(filename: icons[i])
+                        .scaledToFit()
+                        .frame(width: w, height: h)
+                        .opacity(1 - min(max((blend - 0.35) / 0.65, 0), 1))
+                    RemoteImage(filename: pieces[i])
+                        .frame(width: w, height: h)
+                        .opacity(blend)
+                }
+                .rotationEffect(.degrees(sin(.pi * p) * 10))
+                .shadow(color: .black.opacity(0.25 * (1 - blend)), radius: 8, y: 6)
+                .position(x: x, y: y)
+            }
+
+            // Star poof where it lands
+            if landed, step < n {
+                let to = target(step)
+                Sparkles(center: CGPoint(x: to.midX, y: to.midY), radius: max(to.width, to.height) * 0.6 + sw * 0.1,
+                         k: seg(kk, landAt, 1), count: 12,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FFFFFF"), Color(hex: "B6F28A")])
+            }
+
+            // Finale: he stays put; a big sparkle and hearts float up around him
+            if let f = finished {
+                Sparkles(center: CGPoint(x: crow.midX, y: crow.minY + sh * 0.35), radius: sw * 0.9, k: min(1, f / 2), count: 26,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FF9ED2"), Color(hex: "B6F28A")])
+                if !reduceMotion {
+                    ForEach(0..<8, id: \.self) { i in
+                        let rise = CGFloat((f * 0.55 + noise(i, 3)).truncatingRemainder(dividingBy: 1))
+                        Text(i % 2 == 0 ? "💛" : "⭐️")
+                            .font(.system(size: sh * 0.06))
+                            .opacity(Double(1 - rise) * min(1, f / 0.4))
+                            .position(x: crow.midX + (CGFloat(noise(i)) - 0.5) * sw * 1.3,
+                                      y: crow.minY + sh * 0.55 - rise * sh * 0.55)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A rustic wooden board for the scarecrow's pieces: planks, a darker frame and a few nails
+private struct FarmPieceBoard: View {
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            let r = min(w, h) * 0.08
+            ZStack {
+                RoundedRectangle(cornerRadius: r)
+                    .fill(LinearGradient(colors: [Color(hex: "D79A5A"), Color(hex: "B97A3E")], startPoint: .top, endPoint: .bottom))
+                // plank seams
+                ForEach(1..<4, id: \.self) { i in
+                    Rectangle()
+                        .fill(Color(hex: "8A5426").opacity(0.45))
+                        .frame(width: max(1.5, w * 0.012), height: h * 0.94)
+                        .position(x: w * CGFloat(i) / 4, y: h / 2)
+                }
+                RoundedRectangle(cornerRadius: r)
+                    .strokeBorder(Color(hex: "6B3F1C"), lineWidth: max(3, w * 0.035))
+                ForEach(0..<4, id: \.self) { i in
+                    Circle()
+                        .fill(Color(hex: "5A5A5A"))
+                        .frame(width: w * 0.045, height: w * 0.045)
+                        .position(x: i % 2 == 0 ? w * 0.09 : w * 0.91, y: i < 2 ? h * 0.04 + w * 0.05 : h * 0.96 - w * 0.05)
+                }
+            }
+            .shadow(color: .black.opacity(0.25), radius: 6, y: 4)
+        }
+    }
+}
+
+// MARK: - Farm: shared pieces for the harvest and feeding games
+
+/// One crop: its picture (leafy top up), width/height, and where its leaves meet the vegetable (fraction from the top)
+struct FarmCrop: Codable, Sendable {
+    let asset: String
+    let aspect: Double
+    let neck: Double
+}
+
+/// One animal: standing picture + mouth-open picture (same framing), width/height, size relative to the scene,
+/// and where its mouth is (fractions of the picture)
+struct FarmAnimal: Codable, Sendable {
+    let asset: String
+    let eatAsset: String
+    let aspect: Double
+    let size: Double
+    let mouthX: Double
+    let mouthY: Double
+}
+
+/// Brown clods flying out of the ground
+private struct DirtBurst: View {
+    let center: CGPoint
+    let radius: CGFloat
+    let k: Double
+    var body: some View {
+        Canvas { ctx, _ in
+            guard k > 0, k < 1 else { return }
+            for i in 0..<12 {
+                let ang = -Double.pi * (0.1 + 0.8 * noise(i, 11))
+                let v = radius * CGFloat(0.6 + 0.8 * noise(i, 12))
+                let x = center.x + cos(ang) * v * CGFloat(k)
+                let y = center.y + sin(ang) * v * CGFloat(k) + radius * 1.6 * CGFloat(k * k)
+                let s = radius * 0.09 * CGFloat(0.6 + noise(i, 13)) * CGFloat(1 - k * 0.5)
+                ctx.fill(Path(ellipseIn: CGRect(x: x - s, y: y - s, width: s * 2, height: s * 2)),
+                         with: .color(Color(hex: i % 3 == 0 ? "6B4426" : "8A5A33").opacity(1 - k)))
+            }
+        }
+    }
+}
+
+/// Where crop j rests in the wagon (rows of 5, the second row higher and offset)
+private func wagonSlot(_ j: Int, wagon: CGRect, inside: [Double]) -> CGPoint {
+    let row = j / 5, col = j % 5
+    let x0 = wagon.minX + wagon.width * CGFloat(inside[0]), x1 = wagon.minX + wagon.width * CGFloat(inside[1])
+    let x = x0 + (x1 - x0) * (CGFloat(col) + 0.5 + (row == 0 ? 0 : 0.35)) / 5.35
+    return CGPoint(x: x, y: wagon.minY + wagon.height * CGFloat(inside[2]) - CGFloat(row) * wagon.height * 0.12)
+}
+
+/// The wagon with the crops that are in it (between its back and its front panel)
+private struct FarmWagon: View {
+    let config: SpaceWordsConfig
+    let wagon: CGRect
+    let crops: [FarmCrop]
+    let present: (Int) -> Bool
+    let cropH: CGFloat
+    var body: some View {
+        let inside = config.wagonInside ?? [0.22, 0.92, 0.30]
+        ZStack(alignment: .topLeading) {
+            RemoteImage(filename: config.wagonAsset ?? "")
+                .frame(width: wagon.width, height: wagon.height)
+                .position(x: wagon.midX, y: wagon.midY)
+            ForEach(crops.indices, id: \.self) { j in
+                if present(j) {
+                    let c = crops[j]
+                    let p = wagonSlot(j, wagon: wagon, inside: inside)
+                    RemoteImage(filename: c.asset)
+                        .frame(width: cropH * CGFloat(c.aspect), height: cropH)
+                        .rotationEffect(.degrees(noise(j, 21) * 50 - 25))
+                        .position(p)
+                }
+            }
+            if let front = config.wagonFrontAsset {
+                RemoteImage(filename: front)
+                    .frame(width: wagon.width, height: wagon.height)
+                    .position(x: wagon.midX, y: wagon.midY)
+            }
+        }
+    }
+}
+
+// MARK: - Harvest the Field (farm)
+
+/// The scarecrow the child built stands guard behind two rows of vegetables; the farm wagon waits on the right.
+/// Each word: the next crop wiggles, yanks out of the ground (stretching, with a burst of dirt) and arcs into the
+/// wagon, which bounces. On a few words a cheeky crow swoops in for the crop, the scarecrow shakes, and the crow
+/// gets a fright and flaps away. At the end the scarecrow dances and the full wagon sparkles.
+private struct HarvestFieldScene: View {
+    let config: SpaceWordsConfig
+    let region: CGRect
+    let step: Int
+    let total: Int
+    let k: Double?
+    let t: Double
+    let finished: Double?
+    let reduceMotion: Bool
+
+    var body: some View {
+        let R = region
+        let crops = config.harvestCrops ?? []
+        let n = min(total, crops.count)
+        let ground = R.maxY - R.height * 0.03
+
+        // Wagon (right)
+        let wagonW = min(R.width * 0.40, R.height * 0.62)
+        let wagonH = wagonW / CGFloat(config.wagonAspect ?? 1.6)
+        let wagon = CGRect(x: R.maxX - wagonW - R.width * 0.02, y: ground - wagonH, width: wagonW, height: wagonH)
+
+        // Two soil rows (left), the back one smaller and higher
+        let rowsRight = wagon.minX - R.width * 0.01
+        let frontW = rowsRight - R.minX - R.width * 0.02
+        let soilAspect = CGFloat(config.soilAspect ?? 5.4) / 1.6          // drawn a little taller than the picture
+        let frontRow = CGRect(x: R.minX + R.width * 0.02, y: ground - frontW / soilAspect, width: frontW, height: frontW / soilAspect)
+        let backW = frontW * 0.88
+        let backRow = CGRect(x: frontRow.minX + (frontW - backW) * 0.6, y: frontRow.minY - backW / soilAspect * 0.6,
+                             width: backW, height: backW / soilAspect)
+        let soilTop = CGFloat(config.soilTopY ?? 0.15)
+
+        // Scarecrow, standing in the field behind the rows
+        let scH = R.height * 0.62
+        let scW = scH * CGFloat(config.scarecrowAspect ?? 0.667)
+        let scarecrow = CGRect(x: frontRow.minX + frontW * 0.3 - scW / 2, y: backRow.minY + backRow.height * 0.55 - scH,
+                               width: scW, height: scH)
+
+        // Crop slots: back row holds crops 0–4, front row 5–9
+        let cropH = frontRow.height * 1.45
+        func inGround(_ j: Int) -> (CGPoint, CGFloat) {   // where crop j's neck sits, and its height
+            let row = j < 5 ? backRow : frontRow
+            let scale: CGFloat = j < 5 ? 0.88 : 1
+            let h = cropH * scale
+            let x = row.minX + row.width * (0.12 + 0.76 * CGFloat(j % 5) / 4)
+            // the neck sits a little above the soil so the top of the vegetable peeks out
+            return (CGPoint(x: x, y: row.minY + row.height * (soilTop + 0.08) - h * 0.08), h)
+        }
+
+        let kk = k ?? 0
+        let animating = k != nil
+        let crowStep = (config.crowSteps ?? [2, 5, 8]).contains(step) && animating
+        // Crop timeline (a crow visit pushes the pull a little later)
+        let d = crowStep ? 0.22 : 0.0
+        let wiggleEnd = 0.25 + d, yankEnd = 0.42 + d, landAt = 0.84
+        let inWagonH = wagonH * 0.55
+
+        // Scarecrow motion: idle sway, a shake to scare the crow, a dance at the end
+        let scShake: Double = crowStep && kk > 0.16 && kk < 0.4 ? sin((kk - 0.16) / 0.24 * .pi * 5) * 7 : 0
+        let scDance: Double = finished.map { f in reduceMotion ? 0 : sin(f * 8) * 8 * min(1, f / 0.4) } ?? 0
+        let scHop: CGFloat = finished.map { f in reduceMotion ? 0 : CGFloat(abs(sin(f * 8))) * scH * 0.04 } ?? 0
+        let wagonBounce: CGFloat = animating && kk > landAt ? CGFloat(sin((kk - landAt) / (1 - landAt) * .pi)) * 0.05 : 0
+
+        return ZStack(alignment: .topLeading) {
+            // Scarecrow
+            RemoteImage(filename: config.scarecrowAsset ?? "")
+                .frame(width: scarecrow.width, height: scarecrow.height)
+                .rotationEffect(.degrees((reduceMotion ? 0 : sin(t * 1.3) * 1.2) + scShake + scDance), anchor: .bottom)
+                .offset(y: -scHop)
+                .position(x: scarecrow.midX, y: scarecrow.midY)
+
+            // Back row: crops still in the ground, then the soil over their roots
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<min(5, n), id: \.self) { j in
+                    if j > step || (j == step && !(animating && kk >= yankEnd)) {
+                        groundCrop(j, crops: crops, at: inGround(j), kk: kk, active: j == step && animating, wiggleEnd: wiggleEnd, yankEnd: yankEnd)
+                    }
+                }
+            }
+            .mask(alignment: .topLeading) { Rectangle().frame(height: max(1, backRow.maxY - 2)) }
+            RemoteImage(filename: config.soilAsset ?? "")
+                .frame(width: backRow.width, height: backRow.height)
+                .position(x: backRow.midX, y: backRow.midY)
+            // Front row
+            ZStack(alignment: .topLeading) {
+                ForEach(5..<max(5, n), id: \.self) { j in
+                    if j > step || (j == step && !(animating && kk >= yankEnd)) {
+                        groundCrop(j, crops: crops, at: inGround(j), kk: kk, active: j == step && animating, wiggleEnd: wiggleEnd, yankEnd: yankEnd)
+                    }
+                }
+            }
+            .mask(alignment: .topLeading) { Rectangle().frame(height: max(1, frontRow.maxY - 2)) }
+            RemoteImage(filename: config.soilAsset ?? "")
+                .frame(width: frontRow.width, height: frontRow.height)
+                .position(x: frontRow.midX, y: frontRow.midY)
+
+            // Wagon with everything picked so far (and the new crop once it lands)
+            FarmWagon(config: config, wagon: wagon, crops: Array(crops.prefix(n)),
+                      present: { j in j < step || (j == step && animating && kk >= landAt) }, cropH: inWagonH)
+                .scaleEffect(x: 1 + wagonBounce * 0.5, y: 1 - wagonBounce, anchor: .bottom)
+
+            // The crop flying from its hole to the wagon
+            if animating, step < n, kk >= yankEnd, kk < landAt {
+                let g = inGround(step); let neck = g.0; let h = g.1
+                let c = crops[step]
+                let p = CGFloat(smooth(seg(kk, yankEnd, landAt)))
+                let out = CGPoint(x: neck.x, y: neck.y - h * 0.15)                 // where the yank left it
+                let to = wagonSlot(step, wagon: wagon, inside: config.wagonInside ?? [0.22, 0.92, 0.30])
+                let x = out.x + (to.x - out.x) * p
+                let y = out.y + (to.y - out.y) * p - sin(p * .pi) * R.height * 0.3
+                let hh = h + (inWagonH - h) * p
+                RemoteImage(filename: c.asset)
+                    .frame(width: hh * CGFloat(c.aspect), height: hh)
+                    .rotationEffect(.degrees(Double(p) * (noise(step, 21) * 50 - 25 + 360)))
+                    .position(x: x, y: y)
+            }
+
+            // Dirt bursting out of the hole as the crop pops out
+            if animating, step < n, kk >= wiggleEnd - 0.05, kk < yankEnd + 0.3 {
+                let g = inGround(step); let neck = g.0; let h = g.1
+                DirtBurst(center: neck, radius: h * 0.6, k: seg(kk, wiggleEnd - 0.05, yankEnd + 0.3))
+            }
+
+            // Sparkle in the wagon as it lands
+            if animating, step < n, kk >= landAt {
+                let to = wagonSlot(step, wagon: wagon, inside: config.wagonInside ?? [0.22, 0.92, 0.30])
+                Sparkles(center: to, radius: inWagonH * 0.8, k: seg(kk, landAt, 1), count: 8,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FFFFFF"), Color(hex: "B6F28A")])
+            }
+
+            // The crow: swoops in for the crop, gets a fright when the scarecrow shakes, flaps away
+            if crowStep, step < n {
+                let g = inGround(step); let neck = g.0; let h = g.1
+                crow(kk: kk, target: CGPoint(x: neck.x + h * 0.25, y: neck.y - h * 0.85), R: R)
+            }
+
+            if let f = finished, f < 2.4 {
+                Sparkles(center: CGPoint(x: wagon.midX, y: wagon.minY + wagon.height * 0.3), radius: wagon.width * 0.7,
+                         k: min(1, f / 1.8), count: 26,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FF9ED2"), Color(hex: "B6F28A")])
+            }
+        }
+    }
+
+    /// A crop in the ground: leaves (and the vegetable's shoulders) above the soil, the rest hidden by the soil drawn
+    /// after it. The active one wiggles, then yanks upward with a stretch.
+    @ViewBuilder
+    private func groundCrop(_ j: Int, crops: [FarmCrop], at: (CGPoint, CGFloat), kk: Double, active: Bool,
+                            wiggleEnd: Double, yankEnd: Double) -> some View {
+        let c = crops[j]
+        let neck = at.0
+        let h = at.1
+        let w = h * CGFloat(c.aspect)
+        let sway = reduceMotion ? 0 : sin(t * 1.7 + Double(j) * 1.3) * 2
+        let wig = active && kk < wiggleEnd ? sin(kk * 70) * 9 * seg(kk, 0, wiggleEnd) : 0
+        let yank = active ? CGFloat(smooth(seg(kk, wiggleEnd, yankEnd))) : 0
+        let stretch = active && kk >= wiggleEnd ? 1 + 0.16 * sin(Double(yank) * .pi) : 1
+        // centre of the picture when the neck sits at the soil, raised by the yank
+        let cy = neck.y + h * (0.5 - CGFloat(c.neck)) - yank * h * (1 - CGFloat(c.neck) + 0.15)
+        RemoteImage(filename: c.asset)
+            .frame(width: w, height: h)
+            .scaleEffect(x: 2 - stretch, y: stretch, anchor: .bottom)
+            .rotationEffect(.degrees(sway + wig), anchor: UnitPoint(x: 0.5, y: c.neck))
+            .position(x: neck.x, y: cy)
+    }
+
+    @ViewBuilder
+    private func crow(kk: Double, target: CGPoint, R: CGRect) -> some View {
+        let crowW = R.height * 0.17
+        let crowH = crowW / CGFloat(config.crowAspect ?? 1.2)
+        let start = CGPoint(x: R.maxX + crowW, y: R.minY + R.height * 0.12)
+        let exit = CGPoint(x: R.maxX + crowW * 1.5, y: R.minY - crowH)
+        let flap = Int(t * 9) % 2 == 0
+        if kk < 0.2 {
+            // swooping in
+            let p = CGFloat(smooth(seg(kk, 0, 0.2)))
+            RemoteImage(filename: flap ? (config.crowUpAsset ?? "") : (config.crowDownAsset ?? ""))
+                .frame(width: crowW, height: crowH)
+                .rotationEffect(.degrees(-12 * Double(1 - p)))
+                .position(x: start.x + (target.x - start.x) * p, y: start.y + (target.y - start.y) * p + sin(p * .pi) * R.height * 0.08)
+        } else if kk < 0.32 {
+            // fright: jumps, a "!" pops over its head
+            let p = seg(kk, 0.2, 0.32)
+            let jump = CGFloat(sin(p * .pi)) * crowH * 0.5
+            RemoteImage(filename: config.crowUpAsset ?? "")
+                .frame(width: crowW, height: crowH)
+                .position(x: target.x, y: target.y - jump)
+            Text("!")
+                .font(.system(size: crowH * 0.7, weight: .black, design: .rounded))
+                .foregroundStyle(Color(hex: "E8442E"))
+                .scaleEffect(0.5 + 0.5 * CGFloat(min(1, p * 3)))
+                .position(x: target.x + crowW * 0.1, y: target.y - crowH * 1.1 - jump)
+        } else if kk < 0.62 {
+            // flaps away the way it came, facing right now
+            let p = CGFloat(seg(kk, 0.32, 0.62))
+            RemoteImage(filename: flap ? (config.crowUpAsset ?? "") : (config.crowDownAsset ?? ""))
+                .frame(width: crowW, height: crowH)
+                .scaleEffect(x: -1, y: 1)
+                .rotationEffect(.degrees(-18))
+                .position(x: target.x + (exit.x - target.x) * p, y: target.y + (exit.y - target.y) * p * p)
+        }
+    }
+}
+
+// MARK: - Feed the Animals (farm)
+
+/// The full wagon from the harvest stands on the left. One by one the farm animals trot in from the right; each word
+/// the crop meant for that animal hops out of the wagon into its open mouth, it munches happily (hearts), then
+/// trots off and the next one comes. At the end the whole gang comes back together for a happy hop.
+private struct FeedAnimalsScene: View {
+    let config: SpaceWordsConfig
+    let region: CGRect
+    let step: Int
+    let total: Int
+    let k: Double?
+    let t: Double
+    let sinceStep: Double
+    let finished: Double?
+    let reduceMotion: Bool
+
+    var body: some View {
+        let R = region
+        let crops = config.harvestCrops ?? []
+        let animals = config.farmAnimals ?? []
+        let n = min(total, crops.count, animals.count)
+        let ground = R.maxY - R.height * 0.04
+
+        let wagonW = min(R.width * 0.42, R.height * 0.62)
+        let wagonH = wagonW / CGFloat(config.wagonAspect ?? 1.6)
+        let wagon = CGRect(x: R.minX + R.width * 0.02, y: ground - wagonH, width: wagonW, height: wagonH)
+        let inside = config.wagonInside ?? [0.22, 0.92, 0.30]
+        let inWagonH = wagonH * 0.55
+
+        let kk = k ?? 0
+        let animating = k != nil
+        let hopAt = 0.05, biteAt = 0.38, leaveAt = 0.72
+
+        // The animal at the trough spot (right of the wagon)
+        let standX = wagon.maxX + (R.maxX - wagon.maxX) * 0.45
+
+        return ZStack(alignment: .topLeading) {
+            FarmWagon(config: config, wagon: wagon, crops: Array(crops.prefix(n)),
+                      present: { j in j > step || (j == step && !(animating && kk >= hopAt)) }, cropH: inWagonH)
+
+            if finished == nil, step < n {
+                let a = animals[step]
+                let h = R.height * 0.5 * CGFloat(a.size)
+                let w = h * CGFloat(a.aspect)
+                // trot in (from the right) when this word comes up; trot off after eating
+                let arrive = reduceMotion ? 1 : smooth(min(1, sinceStep / 0.9))
+                let leave = animating ? smooth(seg(kk, leaveAt, 1)) : 0
+                let x = standX + (R.maxX + w - standX) * CGFloat(1 - arrive) + (R.maxX + w - standX) * CGFloat(leave)
+                let moving = arrive < 1 || leave > 0
+                let gait = moving && !reduceMotion ? t * 14 : 0
+                let bob = moving ? CGFloat(abs(sin(gait))) * h * 0.05 : 0
+                let eating = animating && kk >= biteAt - 0.12 && kk < biteAt
+                let chew = animating && kk >= biteAt && kk < leaveAt
+                let munch = chew && !reduceMotion ? 1 + 0.05 * sin((kk - biteAt) * 60) : 1
+                let center = CGPoint(x: x, y: ground - h / 2 - bob)
+                RemoteImage(filename: eating ? a.eatAsset : a.asset)
+                    .frame(width: w, height: h)
+                    .scaleEffect(x: (leave > 0 ? -1 : 1) / munch, y: munch, anchor: .bottom)
+                    .rotationEffect(.degrees(moving ? sin(gait) * 3 : 0), anchor: .bottom)
+                    .position(center)
+
+                // the crop hopping from the wagon into the open mouth
+                if animating, kk >= hopAt, kk < biteAt {
+                    let c = crops[step]
+                    let mouth = CGPoint(x: center.x - w / 2 + w * CGFloat(a.mouthX), y: center.y - h / 2 + h * CGFloat(a.mouthY))
+                    let from = wagonSlot(step, wagon: wagon, inside: inside)
+                    let p = CGFloat(smooth(seg(kk, hopAt, biteAt)))
+                    let cx = from.x + (mouth.x - from.x) * p
+                    let cy = from.y + (mouth.y - from.y) * p - sin(p * .pi) * R.height * 0.25
+                    let ch = inWagonH * (1 - 0.25 * p)
+                    RemoteImage(filename: c.asset)
+                        .frame(width: ch * CGFloat(c.aspect), height: ch)
+                        .rotationEffect(.degrees(Double(p) * 330))
+                        .position(x: cx, y: cy)
+                }
+                // munch crumbs + hearts
+                if chew {
+                    let mouth = CGPoint(x: center.x - w / 2 + w * CGFloat(a.mouthX), y: center.y - h / 2 + h * CGFloat(a.mouthY))
+                    DirtBurst(center: mouth, radius: h * 0.18, k: seg(kk, biteAt, biteAt + 0.25))
+                    ForEach(0..<3, id: \.self) { i in
+                        let rise = CGFloat(seg(kk, biteAt + Double(i) * 0.06, leaveAt))
+                        Text("💛")
+                            .font(.system(size: h * 0.12))
+                            .opacity(Double(rise > 0 ? 1 - rise : 0))
+                            .position(x: center.x + (CGFloat(i) - 1) * w * 0.2, y: center.y - h * 0.5 - rise * h * 0.5)
+                    }
+                }
+            }
+
+            // Finale: everyone comes back and hops together
+            if let f = finished {
+                let m = min(n, animals.count)
+                ForEach(0..<m, id: \.self) { i in
+                    let a = animals[i]
+                    let row = i % 2
+                    let h = R.height * 0.27 * CGFloat(a.size) * (row == 0 ? 0.88 : 1)
+                    let w = h * CGFloat(a.aspect)
+                    let left = wagon.maxX + R.width * 0.02
+                    let x = left + (R.maxX - left) * (CGFloat(i / 2) + 0.5 + (row == 0 ? 0.25 : 0)) / CGFloat((m + 1) / 2)
+                    let y = ground - (row == 0 ? R.height * 0.12 : 0) - h / 2
+                    let arrive = smooth(min(1, max(0, (f - Double(i) * 0.08) / 0.6)))
+                    let hop = reduceMotion ? 0 : CGFloat(abs(sin(f * 7 + Double(i)))) * h * 0.12
+                    RemoteImage(filename: a.asset)
+                        .frame(width: w, height: h)
+                        .position(x: x + (R.maxX + w - x) * CGFloat(1 - arrive), y: y - hop)
+                        .zIndex(Double(row))
+                }
+                Sparkles(center: CGPoint(x: R.midX, y: R.minY + R.height * 0.4), radius: R.width * 0.45,
+                         k: min(1, f / 2), count: 30,
+                         colors: [Color(hex: "FFE680"), Color(hex: "FF9ED2"), Color(hex: "B6F28A")])
+            }
+        }
     }
 }

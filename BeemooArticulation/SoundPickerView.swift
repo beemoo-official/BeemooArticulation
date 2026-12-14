@@ -7,6 +7,9 @@ struct SoundPickerView: View {
     @Environment(\.openRoadMap) private var openRoadMap
 
     @Environment(SProgressStore.self) private var sProgress
+    @Environment(APIClient.self) private var apiClient
+    @Environment(TrialLogger.self) private var trialLogger
+    @Environment(RunnerSettings.self) private var runnerSettings
     @State private var wiggling: String?
 
     var body: some View {
@@ -68,9 +71,18 @@ struct SoundPickerView: View {
     private func open(_ sound: SpeechSound) {
         if sound.isLive {
             switch sound.id {
-            case "s": openRoadMap(.sPracticeHome)
+            case "s":
+                // The jungle map is landscape, like the games, so the phone never rotates between them
+                LandscapePresenter.present(
+                    SoundMapView(onDismiss: { LandscapePresenter.dismiss() })
+                        .environment(apiClient)
+                        .environment(trialLogger)
+                        .environment(runnerSettings)
+                        .environment(sProgress)
+                )
             case "r": openRoadMap(.rPracticeHome)
             case "l": openRoadMap(.lPracticeHome)
+            case "f": openRoadMap(.fPracticeHome)
             default: break
             }
             return

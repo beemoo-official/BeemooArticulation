@@ -7,6 +7,7 @@ enum Route: Hashable {
     case sPracticeHome
     case rPracticeHome
     case lPracticeHome
+    case fPracticeHome
     case progress
     case rewards
     case tips

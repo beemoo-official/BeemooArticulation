@@ -69,7 +69,7 @@ struct ActivityRunnerView: View {
                 RunnerHomeButton(onExit: onDismiss)
                 Spacer()
                 // Games show their own progress; the screen counter just adds clutter
-                if ![.monkeyClimb, .riverHop, .anchorRaise, .kraken, .sentenceBuilder, .treasureCoins, .cannonFire, .dressPirate, .lightStars, .rocketLaunch, .spaceWords].contains(vm.currentScreen.type) && !isGameActivity {
+                if ![.monkeyClimb, .riverHop, .anchorRaise, .kraken, .sentenceBuilder, .treasureCoins, .cannonFire, .dressPirate, .lightStars, .rocketLaunch, .spaceWords, .farmSound].contains(vm.currentScreen.type) && !isGameActivity {
                     ProgressPill(
                         current: vm.currentIndex + 1,
                         total: vm.screenCount
@@ -94,7 +94,7 @@ struct ActivityRunnerView: View {
 
     private var hidesNextButton: Bool {
         switch vm.currentScreen.type {
-        case .receptive, .soundDiscrimination, .wordProduction, .sentenceProduction, .sentenceBuilder, .flashcard, .soundModeling, .monkeyClimb, .riverHop, .anchorRaise, .kraken, .treasureCoins, .cannonFire, .dressPirate, .lightStars, .rocketLaunch, .spaceWords:
+        case .receptive, .soundDiscrimination, .wordProduction, .sentenceProduction, .sentenceBuilder, .flashcard, .soundModeling, .monkeyClimb, .riverHop, .anchorRaise, .kraken, .treasureCoins, .cannonFire, .dressPirate, .lightStars, .rocketLaunch, .spaceWords, .farmSound:
             true
         default:
             false
@@ -225,6 +225,14 @@ struct ActivityRunnerView: View {
             )
         case .rocketLaunch:
             RocketLaunchScreenView(
+                screen: screen,
+                activityId: config.activityId,
+                settings: settings,
+                trialLogger: trialLogger,
+                onAdvance: { vm.advance() }
+            )
+        case .farmSound:
+            FarmSoundScreenView(
                 screen: screen,
                 activityId: config.activityId,
                 settings: settings,

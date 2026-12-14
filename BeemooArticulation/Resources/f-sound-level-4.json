@@ -1,0 +1,208 @@
+{
+  "activityId": "f-sound-level-4",
+  "version": 1,
+  "title": "Middle F Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "F"
+  ],
+  "screens": [
+    {
+      "type": "spaceWords",
+      "concept": "F",
+      "text": "Let's build a scarecrow! Say the words to dress him up!",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "F-MED-01",
+          "targetWord": "dolphin",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Dolphin.png",
+          "audioText": "Say dolphin."
+        },
+        {
+          "stimulusId": "F-MED-02",
+          "targetWord": "muffin",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Muffin.png",
+          "audioText": "Say muffin."
+        },
+        {
+          "stimulusId": "F-MED-03",
+          "targetWord": "waffle",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Waffle.png",
+          "audioText": "Say waffle."
+        },
+        {
+          "stimulusId": "F-MED-04",
+          "targetWord": "coffee",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Coffee.png",
+          "audioText": "Say coffee.",
+          "alsoAccept": [
+            "coffey"
+          ]
+        },
+        {
+          "stimulusId": "F-MED-05",
+          "targetWord": "elephant",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "audioText": "Say elephant."
+        },
+        {
+          "stimulusId": "F-MED-06",
+          "targetWord": "telephone",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Telephone.png",
+          "audioText": "Say telephone.",
+          "alsoAccept": [
+            "phone"
+          ]
+        },
+        {
+          "stimulusId": "F-MED-07",
+          "targetWord": "sofa",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Sofa.png",
+          "audioText": "Say sofa.",
+          "alsoAccept": [
+            "soffa"
+          ]
+        },
+        {
+          "stimulusId": "F-MED-08",
+          "targetWord": "trophy",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Trophy.png",
+          "audioText": "Say trophy."
+        },
+        {
+          "stimulusId": "F-MED-09",
+          "targetWord": "puffin",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Puffin.png",
+          "audioText": "Say puffin."
+        },
+        {
+          "stimulusId": "F-MED-10",
+          "targetWord": "office",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Office.png",
+          "audioText": "Say office."
+        }
+      ],
+      "spaceWords": {
+        "kind": "buildScarecrow",
+        "backgroundAsset": "f-sound/farm/farm_background.png",
+        "backgroundAnchorY": 1,
+        "startButtonText": "Let's build!",
+        "scarecrowStages": [
+          "f-sound/games/scarecrow/stage_00.png",
+          "f-sound/games/scarecrow/stage_01.png",
+          "f-sound/games/scarecrow/stage_02.png",
+          "f-sound/games/scarecrow/stage_03.png",
+          "f-sound/games/scarecrow/stage_04.png",
+          "f-sound/games/scarecrow/stage_05.png",
+          "f-sound/games/scarecrow/stage_06.png",
+          "f-sound/games/scarecrow/stage_07.png",
+          "f-sound/games/scarecrow/stage_08.png",
+          "f-sound/games/scarecrow/stage_09.png",
+          "f-sound/games/scarecrow/stage_10.png"
+        ],
+        "scarecrowAspect": 0.6667,
+        "scarecrowPieces": [
+          "f-sound/games/scarecrow/piece_01.png",
+          "f-sound/games/scarecrow/piece_02.png",
+          "f-sound/games/scarecrow/piece_03.png",
+          "f-sound/games/scarecrow/piece_04.png",
+          "f-sound/games/scarecrow/piece_05.png",
+          "f-sound/games/scarecrow/piece_06.png",
+          "f-sound/games/scarecrow/piece_07.png",
+          "f-sound/games/scarecrow/piece_08.png",
+          "f-sound/games/scarecrow/piece_09.png",
+          "f-sound/games/scarecrow/piece_10.png"
+        ],
+        "scarecrowPieceRects": [
+          [
+            0.0166,
+            0.1888,
+            0.9678,
+            0.4525
+          ],
+          [
+            0.3242,
+            0.0078,
+            0.3457,
+            0.2624
+          ],
+          [
+            0.0186,
+            0.2096,
+            0.9639,
+            0.3789
+          ],
+          [
+            0.3008,
+            0.2246,
+            0.3945,
+            0.6068
+          ],
+          [
+            0.3916,
+            0.0521,
+            0.2148,
+            0.1257
+          ],
+          [
+            0.1777,
+            0.0,
+            0.626,
+            0.1979
+          ],
+          [
+            0.374,
+            0.1842,
+            0.334,
+            0.1426
+          ],
+          [
+            0.0059,
+            0.2148,
+            0.9883,
+            0.1302
+          ],
+          [
+            0.3232,
+            0.0651,
+            0.3623,
+            0.6328
+          ],
+          [
+            0.2432,
+            0.0,
+            0.1738,
+            0.0651
+          ]
+        ],
+        "crateAsset": "f-sound/games/crate.png",
+        "crateAspect": 1.3782,
+        "crateFrontAsset": "f-sound/games/crate_front.png",
+        "crateFrontRect": [
+          0,
+          0.37,
+          1,
+          0.63
+        ]
+      },
+      "n": 1
+    },
+    {
+      "type": "celebration",
+      "concept": "F",
+      "n": 2
+    }
+  ]
+}

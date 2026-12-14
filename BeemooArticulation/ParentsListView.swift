@@ -7,6 +7,7 @@ struct ParentsListView: View {
                 header
 
                 VStack(spacing: BM.gridGap) {
+                    parentRow("Progress", icon: "chart.bar.fill", route: .progress)
                     parentRow("Tips for Parents", icon: "lightbulb.fill", route: .tips)
                     parentRow("Settings", icon: "gearshape.fill", route: .settings)
                     parentRow("Switch Child", icon: "person.2.fill", route: .switchChild)
@@ -21,10 +22,10 @@ struct ParentsListView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Parents")
+            Text("Grown-ups")
                 .font(.baloo2(22))
                 .foregroundStyle(Color.bmNavy)
-            Text("Account and settings")
+            Text("Progress, settings and account")
                 .font(.nunito(12))
                 .foregroundStyle(Color.bmNavy60)
         }

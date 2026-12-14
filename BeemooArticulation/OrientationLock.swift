@@ -5,9 +5,10 @@ import UIKit
 
 @Observable
 final class OrientationLock {
-    /// Outside activities: iPhone stays portrait, iPad rotates freely.
+    /// The whole app is landscape on iPhone (home, maps and games alike, so the phone never turns
+    /// between them); iPad rotates freely.
     static var appDefault: UIInterfaceOrientationMask {
-        UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
+        UIDevice.current.userInterfaceIdiom == .pad ? .all : .landscape
     }
 
     var mask: UIInterfaceOrientationMask = OrientationLock.appDefault

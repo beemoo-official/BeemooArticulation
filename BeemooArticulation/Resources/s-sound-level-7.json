@@ -10,14 +10,7 @@
   "screens": [
     {
       "n": 1,
-      "type": "intro",
-      "concept": "S",
-      "text": "Let's say sentences with final *S* words!",
-      "audio": "Let's say sentences with final S words!"
-    },
-    {
-      "n": 2,
-      "type": "sentenceProduction",
+      "type": "sentenceBuilder",
       "concept": "S",
       "stimuli": [
         {
@@ -111,12 +104,6 @@
           "audioText": "I love my dress!"
         }
       ]
-    },
-    {
-      "n": 3,
-      "type": "celebration",
-      "concept": "S",
-      "audio": "Awesome! You said all the final S sentences!"
     }
   ]
 }

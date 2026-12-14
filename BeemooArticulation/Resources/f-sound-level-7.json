@@ -1,0 +1,110 @@
+{
+  "activityId": "f-sound-level-7",
+  "version": 1,
+  "title": "Middle F Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "F"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "F",
+      "stimuli": [
+        {
+          "stimulusId": "F-MED-01",
+          "targetWord": "dolphin",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Dolphin.png",
+          "sentenceText": "The *dolphin* jumps.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_01_The_Dolphin_Jumps.png",
+          "audioText": "The dolphin jumps."
+        },
+        {
+          "stimulusId": "F-MED-02",
+          "targetWord": "muffin",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Muffin.png",
+          "sentenceText": "I eat a *muffin*.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_02_I_Eat_A_Muffin.png",
+          "audioText": "I eat a muffin."
+        },
+        {
+          "stimulusId": "F-MED-03",
+          "targetWord": "waffle",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Waffle.png",
+          "sentenceText": "The *waffle* is yummy.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_03_The_Waffle_Is_Yummy.png",
+          "audioText": "The waffle is yummy."
+        },
+        {
+          "stimulusId": "F-MED-04",
+          "targetWord": "coffee",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Coffee.png",
+          "sentenceText": "Mom drinks *coffee*.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_04_Mom_Drinks_Coffee.png",
+          "audioText": "Mom drinks coffee."
+        },
+        {
+          "stimulusId": "F-MED-05",
+          "targetWord": "elephant",
+          "targetPosition": "medial",
+          "wordImage": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "sentenceText": "The *elephant* has big ears.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_05_The_Elephant_Has_Big_Ears.png",
+          "audioText": "The elephant has big ears."
+        },
+        {
+          "stimulusId": "F-MED-06",
+          "targetWord": "telephone",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Telephone.png",
+          "sentenceText": "The *telephone* is ringing.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_06_The_Telephone_Is_Ringing.png",
+          "audioText": "The telephone is ringing."
+        },
+        {
+          "stimulusId": "F-MED-07",
+          "targetWord": "sofa",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Sofa.png",
+          "sentenceText": "The cat is on the *sofa*.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_07_The_Cat_Is_On_The_Sofa.png",
+          "audioText": "The cat is on the sofa."
+        },
+        {
+          "stimulusId": "F-MED-08",
+          "targetWord": "trophy",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Trophy.png",
+          "sentenceText": "He has a *trophy*.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_08_He_Has_A_Trophy.png",
+          "audioText": "He has a trophy."
+        },
+        {
+          "stimulusId": "F-MED-09",
+          "targetWord": "puffin",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Puffin.png",
+          "sentenceText": "The *puffin* is cute.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_09_The_Puffin_Is_Cute.png",
+          "audioText": "The puffin is cute."
+        },
+        {
+          "stimulusId": "F-MED-10",
+          "targetWord": "office",
+          "targetPosition": "medial",
+          "wordImage": "f-sound/words/medial/BEEMOO_Medial_F_Office.png",
+          "sentenceText": "Dad works in an *office*.",
+          "sentenceImage": "f-sound/sentences/medial/BEEMOO_Medial_F_Sentence_10_Dad_Works_In_An_Office.png",
+          "audioText": "Dad works in an office."
+        }
+      ],
+      "backgroundAsset": "f-sound/farm/farm_background.png"
+    }
+  ]
+}

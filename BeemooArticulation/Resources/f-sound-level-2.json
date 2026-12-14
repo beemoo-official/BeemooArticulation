@@ -1,0 +1,740 @@
+{
+  "activityId": "f-sound-level-2",
+  "version": 1,
+  "title": "Hear the F Sound",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "F"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "fish",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Fish.png",
+          "meaning": "fish"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_03_Apple.png",
+          "meaning": "apple"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png",
+      "introText": "Let's listen for the *F* sound at the beginning!"
+    },
+    {
+      "n": 2,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "fan",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Fan.png",
+          "meaning": "fan"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 3,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "fox",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Fox.png",
+          "meaning": "fox"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 4,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "foot",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Foot.png",
+          "meaning": "foot"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 5,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "face",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Face.png",
+          "meaning": "face"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 6,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "fork",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Fork.png",
+          "meaning": "fork"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 7,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "five",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Five.png",
+          "meaning": "five"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 8,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "four",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Four.png",
+          "meaning": "four"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 9,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "fire",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Fire.png",
+          "meaning": "fire"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_03_Apple.png",
+          "meaning": "apple"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 10,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "fence",
+      "choices": [
+        {
+          "asset": "f-sound/words/initial/BEEMOO_Initial_F_Fence.png",
+          "meaning": "fence"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 11,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "dolphin",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Dolphin.png",
+          "meaning": "dolphin"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_03_Apple.png",
+          "meaning": "apple"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png",
+      "introText": "Now listen for the *F* sound in the middle!"
+    },
+    {
+      "n": 12,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "muffin",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Muffin.png",
+          "meaning": "muffin"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 13,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "waffle",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Waffle.png",
+          "meaning": "waffle"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_16_Boat.png",
+          "meaning": "boat"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 14,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "coffee",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Coffee.png",
+          "meaning": "coffee"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_10_Doll.png",
+          "meaning": "doll"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 15,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "elephant",
+      "choices": [
+        {
+          "asset": "l-sound/words/medial/BEEMOO_Medial_L_Elephant.png",
+          "meaning": "elephant"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_02_Sheep.png",
+          "meaning": "sheep"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 16,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "telephone",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Telephone.png",
+          "meaning": "telephone"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 17,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "sofa",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Sofa.png",
+          "meaning": "sofa"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 18,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "trophy",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Trophy.png",
+          "meaning": "trophy"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_18_Moon.png",
+          "meaning": "moon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 19,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "puffin",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Puffin.png",
+          "meaning": "puffin"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 20,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "office",
+      "choices": [
+        {
+          "asset": "f-sound/words/medial/BEEMOO_Medial_F_Office.png",
+          "meaning": "office"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_15_Cow.png",
+          "meaning": "cow"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_10_Doll.png",
+          "meaning": "doll"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 21,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "leaf",
+      "choices": [
+        {
+          "asset": "l-sound/words/initial/BEEMOO_Initial_L_Leaf.png",
+          "meaning": "leaf"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png",
+      "introText": "Now listen for the *F* sound at the end!"
+    },
+    {
+      "n": 22,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "roof",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Roof.png",
+          "meaning": "roof"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_03_Apple.png",
+          "meaning": "apple"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 23,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "wolf",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Wolf.png",
+          "meaning": "wolf"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_04_Banana.png",
+          "meaning": "banana"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_09_Kite.png",
+          "meaning": "kite"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 24,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "knife",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Knife.png",
+          "meaning": "knife"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_10_Doll.png",
+          "meaning": "doll"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 25,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "giraffe",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Giraffe.png",
+          "meaning": "giraffe"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_13_Table.png",
+          "meaning": "table"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_17_Duck.png",
+          "meaning": "duck"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 26,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "scarf",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Scarf.png",
+          "meaning": "scarf"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_08_Pizza.png",
+          "meaning": "pizza"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_05_Cake.png",
+          "meaning": "cake"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 27,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "half",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Half.png",
+          "meaning": "half"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 28,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "calf",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Calf.png",
+          "meaning": "calf"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_07_Cheese.png",
+          "meaning": "cheese"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_06_Egg.png",
+          "meaning": "egg"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 29,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "chef",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Chef.png",
+          "meaning": "chef"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_01_Bee.png",
+          "meaning": "bee"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_11_Shoe.png",
+          "meaning": "shoe"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 30,
+      "type": "soundDiscrimination",
+      "concept": "F",
+      "prompt": "Which one has the *F* sound?",
+      "correct": "laugh",
+      "choices": [
+        {
+          "asset": "f-sound/words/final/BEEMOO_Final_F_Laugh.png",
+          "meaning": "laugh"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_10_Doll.png",
+          "meaning": "doll"
+        },
+        {
+          "asset": "r-sound/distractors/BEEMOO_R_Distractor_12_Spoon.png",
+          "meaning": "spoon"
+        }
+      ],
+      "shuffleChoices": true,
+      "backgroundAsset": "f-sound/farm/farm_background.png",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png"
+    },
+    {
+      "n": 31,
+      "type": "celebration",
+      "concept": "F"
+    }
+  ]
+}

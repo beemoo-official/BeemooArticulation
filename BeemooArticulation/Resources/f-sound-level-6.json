@@ -1,0 +1,110 @@
+{
+  "activityId": "f-sound-level-6",
+  "version": 1,
+  "title": "Beginning F Sentences",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "F"
+  ],
+  "screens": [
+    {
+      "n": 1,
+      "type": "sentenceBuilder",
+      "concept": "F",
+      "stimuli": [
+        {
+          "stimulusId": "F-INI-01",
+          "targetWord": "fish",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fish.png",
+          "sentenceText": "The *fish* is swimming.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_01_The_Fish_Is_Swimming.png",
+          "audioText": "The fish is swimming."
+        },
+        {
+          "stimulusId": "F-INI-02",
+          "targetWord": "fan",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fan.png",
+          "sentenceText": "The *fan* is on.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_02_The_Fan_Is_On.png",
+          "audioText": "The fan is on."
+        },
+        {
+          "stimulusId": "F-INI-03",
+          "targetWord": "fox",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fox.png",
+          "sentenceText": "The *fox* is in the woods.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_03_The_Fox_Is_In_The_Woods.png",
+          "audioText": "The fox is in the woods."
+        },
+        {
+          "stimulusId": "F-INI-04",
+          "targetWord": "foot",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Foot.png",
+          "sentenceText": "My *foot* is wet.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_04_My_Foot_Is_Wet.png",
+          "audioText": "My foot is wet."
+        },
+        {
+          "stimulusId": "F-INI-05",
+          "targetWord": "face",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Face.png",
+          "sentenceText": "She washes her *face*.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_05_She_Washes_Her_Face.png",
+          "audioText": "She washes her face."
+        },
+        {
+          "stimulusId": "F-INI-06",
+          "targetWord": "fork",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fork.png",
+          "sentenceText": "I eat with a *fork*.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_06_I_Eat_With_A_Fork.png",
+          "audioText": "I eat with a fork."
+        },
+        {
+          "stimulusId": "F-INI-07",
+          "targetWord": "five",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Five.png",
+          "sentenceText": "I see *five* ducks.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_07_I_See_Five_Ducks.png",
+          "audioText": "I see five ducks."
+        },
+        {
+          "stimulusId": "F-INI-08",
+          "targetWord": "four",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Four.png",
+          "sentenceText": "There are *four* apples.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_08_There_Are_Four_Apples.png",
+          "audioText": "There are four apples."
+        },
+        {
+          "stimulusId": "F-INI-09",
+          "targetWord": "fire",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fire.png",
+          "sentenceText": "The *fire* is hot.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_09_The_Fire_Is_Hot.png",
+          "audioText": "The fire is hot."
+        },
+        {
+          "stimulusId": "F-INI-10",
+          "targetWord": "fence",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fence.png",
+          "sentenceText": "The *fence* is white.",
+          "sentenceImage": "f-sound/sentences/initial/BEEMOO_Initial_F_Sentence_10_The_Fence_Is_White.png",
+          "audioText": "The fence is white."
+        }
+      ],
+      "backgroundAsset": "f-sound/farm/farm_background.png"
+    }
+  ]
+}

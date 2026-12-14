@@ -1,9 +1,10 @@
 import SwiftUI
 
+/// (Old portrait map, kept for its shared pieces; the S world now uses SoundMapView in JungleMap.swift.)
 /// The S sound's world: a winding jungle trail with one stop per level, from the bottom up.
 /// Finished stops show their stars, BEEMOO hovers over the stop to play next, and the big
 /// Play button starts it. Every stop stays tappable so an adult can pick any level.
-struct SoundMapView: View {
+struct LegacySoundMapView: View {
     let onDismiss: () -> Void
 
     @Environment(APIClient.self) private var apiClient

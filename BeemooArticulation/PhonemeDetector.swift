@@ -442,6 +442,8 @@ final class PhonemeDetector {
             "ʉ", "øː", "ø",
         ],
         "l": ["l", "l̩", "lː", "l.", "l:"],
+        // F: plain f, its palatalized variant, and the two-lip "ɸ" the model sometimes writes for a soft f
+        "f": ["f", "fʲ", "ɸ"],
         "sh": ["ʃ", "ʃ.", "ʃ:"],
         "ch": ["tʃ", "tʃ."],
         "th": ["θ", "θ.", "θ:"],
@@ -454,6 +456,7 @@ final class PhonemeDetector {
         "s": "s",
         "r": "ɹ",
         "l": "l",
+        "f": "f",
         "sh": "ʃ",
         "ch": "tʃ",
         "th": "θ",

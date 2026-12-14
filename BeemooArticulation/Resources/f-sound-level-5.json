@@ -1,0 +1,124 @@
+{
+  "activityId": "f-sound-level-5",
+  "version": 1,
+  "title": "Ending F Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "F"
+  ],
+  "screens": [
+    {
+      "type": "spaceWords",
+      "concept": "F",
+      "text": "The horse is hungry! Say the words to give it a carrot!",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "F-FIN-01",
+          "targetWord": "leaf",
+          "targetPosition": "final",
+          "wordImage": "l-sound/words/initial/BEEMOO_Initial_L_Leaf.png",
+          "audioText": "Say leaf."
+        },
+        {
+          "stimulusId": "F-FIN-02",
+          "targetWord": "roof",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Roof.png",
+          "audioText": "Say roof."
+        },
+        {
+          "stimulusId": "F-FIN-03",
+          "targetWord": "wolf",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Wolf.png",
+          "audioText": "Say wolf."
+        },
+        {
+          "stimulusId": "F-FIN-04",
+          "targetWord": "knife",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Knife.png",
+          "audioText": "Say knife."
+        },
+        {
+          "stimulusId": "F-FIN-05",
+          "targetWord": "giraffe",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Giraffe.png",
+          "audioText": "Say giraffe."
+        },
+        {
+          "stimulusId": "F-FIN-06",
+          "targetWord": "scarf",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Scarf.png",
+          "audioText": "Say scarf."
+        },
+        {
+          "stimulusId": "F-FIN-07",
+          "targetWord": "half",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Half.png",
+          "audioText": "Say half.",
+          "alsoAccept": [
+            "have"
+          ]
+        },
+        {
+          "stimulusId": "F-FIN-08",
+          "targetWord": "calf",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Calf.png",
+          "audioText": "Say calf.",
+          "alsoAccept": [
+            "calves"
+          ]
+        },
+        {
+          "stimulusId": "F-FIN-09",
+          "targetWord": "chef",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Chef.png",
+          "audioText": "Say chef."
+        },
+        {
+          "stimulusId": "F-FIN-10",
+          "targetWord": "laugh",
+          "targetPosition": "final",
+          "wordImage": "f-sound/words/final/BEEMOO_Final_F_Laugh.png",
+          "audioText": "Say laugh.",
+          "alsoAccept": [
+            "laughs",
+            "laughed"
+          ]
+        }
+      ],
+      "spaceWords": {
+        "kind": "feedAlien",
+        "backgroundAsset": "f-sound/farm/farm_background.png",
+        "backgroundAnchorY": 1,
+        "startButtonText": "Feed it!",
+        "alienAsset": "f-sound/games/horse.png",
+        "alienOpenAsset": "f-sound/games/horse_open.png",
+        "alienChewAsset": "f-sound/games/horse_chew.png",
+        "alienAspect": 0.9048,
+        "alienMouthX": 0.11,
+        "alienMouthY": 0.34,
+        "bowlAsset": "f-sound/games/feed_bucket.png",
+        "bowlFrontAsset": "f-sound/games/feed_bucket_front.png",
+        "bowlAspect": 0.935,
+        "snackAssets": [
+          "f-sound/games/carrot.png"
+        ]
+      },
+      "n": 1
+    },
+    {
+      "type": "celebration",
+      "concept": "F",
+      "n": 2
+    }
+  ]
+}

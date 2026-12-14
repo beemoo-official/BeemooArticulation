@@ -49,10 +49,15 @@ enum LandscapePresenter {
             top = presented
         }
 
-        AppDelegate.orientationLock.mask = OrientationLock.appDefault
+        // If another landscape screen is underneath (a level opened from a world map), stay in landscape
+        let below = top.presentingViewController
+        let stayLandscape = below != nil && below !== root && below?.supportedInterfaceOrientations == .landscape
+        let mask: UIInterfaceOrientationMask = stayLandscape ? .landscape : OrientationLock.appDefault
+        AppDelegate.orientationLock.mask = mask
         top.dismiss(animated: true) {
             // Force re-query after dismiss
-            windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: OrientationLock.appDefault)) { _ in }
+            windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+            (below ?? root).setNeedsUpdateOfSupportedInterfaceOrientations()
             root.setNeedsUpdateOfSupportedInterfaceOrientations()
         }
     }

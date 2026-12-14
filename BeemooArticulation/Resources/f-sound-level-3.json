@@ -1,0 +1,209 @@
+{
+  "activityId": "f-sound-level-3",
+  "version": 1,
+  "title": "Beginning F Words",
+  "umbrella": "clear-speech",
+  "orientation": "landscape",
+  "concepts": [
+    "F"
+  ],
+  "screens": [
+    {
+      "type": "spaceWords",
+      "concept": "F",
+      "text": "Let's build a scarecrow! Say the words to dress him up!",
+      "mascotAsset": "f-sound/farm/BEEMOO_F_Farmer_Beemoo.png",
+      "stimuli": [
+        {
+          "stimulusId": "F-INI-01",
+          "targetWord": "fish",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fish.png",
+          "audioText": "Say fish."
+        },
+        {
+          "stimulusId": "F-INI-02",
+          "targetWord": "fan",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fan.png",
+          "audioText": "Say fan."
+        },
+        {
+          "stimulusId": "F-INI-03",
+          "targetWord": "fox",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fox.png",
+          "audioText": "Say fox."
+        },
+        {
+          "stimulusId": "F-INI-04",
+          "targetWord": "foot",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Foot.png",
+          "audioText": "Say foot."
+        },
+        {
+          "stimulusId": "F-INI-05",
+          "targetWord": "face",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Face.png",
+          "audioText": "Say face.",
+          "alsoAccept": [
+            "faces"
+          ]
+        },
+        {
+          "stimulusId": "F-INI-06",
+          "targetWord": "fork",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fork.png",
+          "audioText": "Say fork."
+        },
+        {
+          "stimulusId": "F-INI-07",
+          "targetWord": "five",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Five.png",
+          "audioText": "Say five."
+        },
+        {
+          "stimulusId": "F-INI-08",
+          "targetWord": "four",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Four.png",
+          "audioText": "Say four.",
+          "alsoAccept": [
+            "for",
+            "fore"
+          ]
+        },
+        {
+          "stimulusId": "F-INI-09",
+          "targetWord": "fire",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fire.png",
+          "audioText": "Say fire."
+        },
+        {
+          "stimulusId": "F-INI-10",
+          "targetWord": "fence",
+          "targetPosition": "initial",
+          "wordImage": "f-sound/words/initial/BEEMOO_Initial_F_Fence.png",
+          "audioText": "Say fence."
+        }
+      ],
+      "spaceWords": {
+        "kind": "buildScarecrow",
+        "backgroundAsset": "f-sound/farm/farm_background.png",
+        "backgroundAnchorY": 1,
+        "startButtonText": "Let's build!",
+        "scarecrowStages": [
+          "f-sound/games/scarecrow/stage_00.png",
+          "f-sound/games/scarecrow/stage_01.png",
+          "f-sound/games/scarecrow/stage_02.png",
+          "f-sound/games/scarecrow/stage_03.png",
+          "f-sound/games/scarecrow/stage_04.png",
+          "f-sound/games/scarecrow/stage_05.png",
+          "f-sound/games/scarecrow/stage_06.png",
+          "f-sound/games/scarecrow/stage_07.png",
+          "f-sound/games/scarecrow/stage_08.png",
+          "f-sound/games/scarecrow/stage_09.png",
+          "f-sound/games/scarecrow/stage_10.png"
+        ],
+        "scarecrowAspect": 0.6667,
+        "scarecrowPieces": [
+          "f-sound/games/scarecrow/piece_01.png",
+          "f-sound/games/scarecrow/piece_02.png",
+          "f-sound/games/scarecrow/piece_03.png",
+          "f-sound/games/scarecrow/piece_04.png",
+          "f-sound/games/scarecrow/piece_05.png",
+          "f-sound/games/scarecrow/piece_06.png",
+          "f-sound/games/scarecrow/piece_07.png",
+          "f-sound/games/scarecrow/piece_08.png",
+          "f-sound/games/scarecrow/piece_09.png",
+          "f-sound/games/scarecrow/piece_10.png"
+        ],
+        "scarecrowPieceRects": [
+          [
+            0.0166,
+            0.1888,
+            0.9678,
+            0.4525
+          ],
+          [
+            0.3242,
+            0.0078,
+            0.3457,
+            0.2624
+          ],
+          [
+            0.0186,
+            0.2096,
+            0.9639,
+            0.3789
+          ],
+          [
+            0.3008,
+            0.2246,
+            0.3945,
+            0.6068
+          ],
+          [
+            0.3916,
+            0.0521,
+            0.2148,
+            0.1257
+          ],
+          [
+            0.1777,
+            0.0,
+            0.626,
+            0.1979
+          ],
+          [
+            0.374,
+            0.1842,
+            0.334,
+            0.1426
+          ],
+          [
+            0.0059,
+            0.2148,
+            0.9883,
+            0.1302
+          ],
+          [
+            0.3232,
+            0.0651,
+            0.3623,
+            0.6328
+          ],
+          [
+            0.2432,
+            0.0,
+            0.1738,
+            0.0651
+          ]
+        ],
+        "scarecrowIcons": [
+          "f-sound/games/scarecrow/icon_01.png",
+          "f-sound/games/scarecrow/icon_02.png",
+          "f-sound/games/scarecrow/icon_03.png",
+          "f-sound/games/scarecrow/icon_04.png",
+          "f-sound/games/scarecrow/icon_05.png",
+          "f-sound/games/scarecrow/icon_06.png",
+          "f-sound/games/scarecrow/icon_07.png",
+          "f-sound/games/scarecrow/icon_08.png",
+          "f-sound/games/scarecrow/icon_09.png",
+          "f-sound/games/scarecrow/icon_10.png"
+        ]
+      },
+      "n": 1
+    },
+    {
+      "type": "celebration",
+      "concept": "F",
+      "n": 2
+    }
+  ]
+}

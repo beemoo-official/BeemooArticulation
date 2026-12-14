@@ -65,8 +65,21 @@ struct SentenceBuilderScreenView: View {
                 }
 
                 beemoo(layout)
-                if let vm = bubbleVM {
+                if phase != .surprise {
+                    speakerButton(layout)
+                        .position(layout.speakerCenter)
+                }
+                if phase == .speaking {
+                    sayItBadge(layout)
+                        .position(layout.sayItCenter)
+                        .transition(.scale.combined(with: .opacity))
+                }
+                // Only when narration is off is there text to read; with BEEMOO's voice on, play stays text-free
+                if let vm = bubbleVM, !settings.narrationEnabled {
                     bubble(vm: vm, layout: layout)
+                }
+                if showDragHint {
+                    dragHint(layout)
                 }
 
                 if phase == .surprise {
@@ -93,34 +106,81 @@ struct SentenceBuilderScreenView: View {
 
     private func beemoo(_ layout: SentenceBuilderLayout) -> some View {
         let happy = (phase == .reward && lastCorrect) || animalRevealed
-        return RemoteImage(filename: happy ? "mascot/BEEMOO_04_Smiling_Happy.png" : "mascot/BEEMOO_02_Flying_Hovering.png")
-            .scaledToFit()
-            .frame(width: layout.beemooSize, height: layout.beemooSize)
-            .position(layout.beemooCenter)
-            .allowsHitTesting(false)
+        let talking = settings.narrationEnabled && (bubbleVM.map { !$0.narrationFinished && !$0.isCancelled } ?? false)
+        return TimelineView(.animation(paused: !talking)) { ctx in
+            // A gentle bob while BEEMOO is talking, so it's clear who's speaking without a bubble
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            let bob = talking ? sin(t * 9) * layout.beemooSize * 0.025 : 0
+            let squash = talking ? 1 + sin(t * 9) * 0.025 : 1
+            RemoteImage(filename: happy ? "mascot/BEEMOO_04_Smiling_Happy.png" : "mascot/BEEMOO_02_Flying_Hovering.png")
+                .scaledToFit()
+                .frame(width: layout.beemooSize, height: layout.beemooSize)
+                .scaleEffect(x: 1, y: squash, anchor: .bottom)
+                .offset(y: bob)
+        }
+        .frame(width: layout.beemooSize, height: layout.beemooSize)
+        .position(layout.beemooCenter)
+        .allowsHitTesting(false)
+    }
+
+    /// "Your turn to say it!": a pulsing speaking badge by BEEMOO while the adult listens and scores
+    private func sayItBadge(_ layout: SentenceBuilderLayout) -> some View {
+        TimelineView(.animation) { ctx in
+            let pulse = 1 + sin(ctx.date.timeIntervalSinceReferenceDate * 5) * 0.08
+            Image(systemName: "waveform")
+                .font(.system(size: layout.speakerSize * 0.5, weight: .bold))
+                .foregroundStyle(Color.bmNavy)
+                .frame(width: layout.speakerSize * 1.15, height: layout.speakerSize * 1.15)
+                .background(Circle().fill(Color.bmYellow))
+                .overlay { Circle().stroke(.white, lineWidth: 3) }
+                .scaleEffect(pulse)
+                .bmFloatingControlShadow()
+        }
+        .allowsHitTesting(false)
+        .accessibilityLabel("Now say the whole sentence")
+    }
+
+    /// First sentence only: a hand shows how to drag the first word into its slot, until the child starts
+    private var showDragHint: Bool { index == 0 && phase == .building && placed.isEmpty && dragOffset.isEmpty }
+
+    private func dragHint(_ layout: SentenceBuilderLayout) -> some View {
+        let from = cards.first(where: { $0.id == 0 }).map { layout.homeCenter($0.home) } ?? .zero
+        let to = layout.slotCenter(0)
+        return TimelineView(.animation) { ctx in
+            let cycle = 2.2
+            let u = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle) / cycle
+            // press (0-0.15), carry (0.15-0.65), let go and fade (0.65-1)
+            let carry = min(1, max(0, (u - 0.15) / 0.5))
+            let e = carry * carry * (3 - 2 * carry)
+            let fade = u < 0.08 ? u / 0.08 : (u > 0.8 ? max(0, 1 - (u - 0.8) / 0.2) : 1)
+            Image(systemName: "hand.point.up.left.fill")
+                .font(.system(size: layout.slotHeight * 0.75))
+                .foregroundStyle(.white)
+                .shadow(color: Color.bmNavy.opacity(0.5), radius: 2)
+                .scaleEffect(u > 0.1 && u < 0.7 ? 0.9 : 1)
+                .opacity(fade)
+                .position(x: from.x + (to.x - from.x) * e + layout.slotHeight * 0.25,
+                          y: from.y + (to.y - from.y) * e + layout.slotHeight * 0.45)
+        }
+        .allowsHitTesting(false)
     }
 
     /// Bubble right of BEEMOO with a replay speaker on its right edge. Narrower while the picture shows.
     private func bubble(vm: NarratedBubbleVM, layout: SentenceBuilderLayout) -> some View {
         let width = layout.bubbleWidth(beside: phase == .surprise ? (animalRevealed ? nil : layout.hintRect) : layout.pictureRect)
-        let showSpeaker = phase != .surprise
         return HStack(spacing: -2) {
             BubbleTail()
                 .fill(.white)
                 .overlay { BubbleTail().stroke(Color.bmYellow, lineWidth: 3) }
                 .frame(width: 12, height: 18)
                 .zIndex(1)
-            NarratedBubble(vm: vm, contentWidth: width, fontSize: layout.isCompact ? 22 : 26)
+            NarratedBubble(vm: vm, contentWidth: width, fontSize: layout.bubbleFontSize)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bubbleHeight = $0 }
-            if showSpeaker {
-                speakerButton(layout)
-                    .padding(.leading, 10)
-            }
         }
-        .frame(width: width + 10 + (showSpeaker ? layout.speakerSize + 10 : 0), alignment: .leading)
+        .frame(width: width + 10, alignment: .leading)
         .position(
-            x: layout.bubbleLeft + (width + 10 + (showSpeaker ? layout.speakerSize + 10 : 0)) / 2,
-            y: max(layout.beemooCenter.y, layout.margin + 44 + bubbleHeight / 2)
+            x: layout.bubbleLeft + (width + 10) / 2,
+            y: min(max(layout.beemooCenter.y, layout.margin + bubbleHeight / 2), layout.topBand.maxY - bubbleHeight / 2)
         )
     }
 
@@ -153,8 +213,10 @@ struct SentenceBuilderScreenView: View {
                         .stroke(Color(hex: "A8621E"), lineWidth: layout.isCompact ? 3 : 5)
                 }
                 .frame(width: layout.trayRect.width, height: layout.trayRect.height)
+                .shadow(color: Color.bmYellow.opacity(phase == .speaking ? 0.95 : 0), radius: phase == .speaking ? 18 : 0)
                 .position(x: layout.trayRect.midX, y: layout.trayRect.midY)
                 .bmCardShadow()
+                .animation(.easeInOut(duration: 0.4), value: phase)
 
             ForEach(0..<words.count, id: \.self) { slot in
                 RoundedRectangle(cornerRadius: layout.cardRadius)
@@ -162,6 +224,15 @@ struct SentenceBuilderScreenView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: layout.cardRadius)
                             .strokeBorder(Color(hex: "8A5A2B").opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                    }
+                    .overlay {
+                        // The word that belongs here, faint: a matching task even for children who can't read yet
+                        Text(words[slot].text)
+                            .font(.baloo2(layout.cardFontSize))
+                            .foregroundStyle(Color(hex: "8A5A2B").opacity(0.32))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .padding(.horizontal, 8)
                     }
                     .frame(width: layout.slotWidth, height: layout.slotHeight)
                     .position(layout.slotCenter(slot))
@@ -582,28 +653,37 @@ struct SentenceBuilderLayout {
         return CGRect(x: margin, y: margin, width: size.width - margin * 2, height: max(bottom - margin, 60))
     }
 
-    // The picture: as big as the top band allows, 3:2 like the sentence art, on the right
-    var pictureRect: CGRect {
-        let band = topBand
-        let h = min(band.height, band.width * 0.46 / 1.5)
-        let w = h * 1.5
-        return CGRect(x: band.maxX - w, y: band.midY - h / 2, width: w, height: h)
-    }
-
-    // BEEMOO on the left, level with the middle of the picture, right of the runner's home button
-    var beemooSize: CGFloat { min(max(topBand.height * 0.75, 72), isCompact ? 150 : 220) }
+    // BEEMOO on the left, under the runner's home button, with the replay speaker beside his feet
+    var beemooSize: CGFloat { min(max(topBand.height * 0.62, 64), isCompact ? 120 : 200) }
     private var beemooLeft: CGFloat { isCompact ? 58 : 72 }
     var beemooCenter: CGPoint {
-        let y = max(pictureRect.midY, margin + 44 + beemooSize / 2)
-        return CGPoint(x: beemooLeft + beemooSize / 2, y: min(y, topBand.maxY - beemooSize / 2))
+        let y = topBand.maxY - beemooSize / 2
+        return CGPoint(x: beemooLeft + beemooSize / 2, y: max(y, margin + 44 + beemooSize / 2))
     }
-    var bubbleLeft: CGFloat { beemooLeft + beemooSize + 2 }
     var speakerSize: CGFloat { isCompact ? 38 : 52 }
+    var speakerCenter: CGPoint {
+        CGPoint(x: beemooLeft + beemooSize + gap + speakerSize / 2, y: beemooCenter.y + beemooSize * 0.22)
+    }
+    /// "Say it" badge: just above the speaker, by BEEMOO's mouth
+    var sayItCenter: CGPoint { CGPoint(x: speakerCenter.x, y: beemooCenter.y - beemooSize * 0.22) }
+    var bubbleLeft: CGFloat { speakerCenter.x + speakerSize / 2 + 4 }
+    var bubbleFontSize: CGFloat { isCompact ? 18 : 24 }
+
+    // The picture: the big image of the top band, 3:2 like the sentence art, centred on the screen
+    // (nudged right if it would reach BEEMOO's corner)
+    var pictureRect: CGRect {
+        let band = topBand
+        let leftLimit = speakerCenter.x + speakerSize / 2 + gap
+        let h = min(band.height, (band.maxX - leftLimit) / 1.5, band.width * 0.5 / 1.5)
+        let w = h * 1.5
+        let x = max(size.width / 2 - w / 2, leftLimit)
+        return CGRect(x: min(x, band.maxX - w), y: band.minY, width: w, height: h)
+    }
 
     /// Bubble text width: the room between BEEMOO and the picture (or another card on the right)
     func bubbleWidth(beside obstacle: CGRect?) -> CGFloat {
         let right = (obstacle?.minX ?? size.width - margin) - gap
-        return max(min(right - bubbleLeft - 10 - speakerSize - 10, 460), 140)
+        return max(min(right - bubbleLeft - 10, 460), 120)
     }
 
     // Leaf-wipe hint card, top-right

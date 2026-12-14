@@ -1,31 +1,41 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var selectedTab: BMTab = .home
-
-    // Each tab owns an independent NavigationStack path
+    /// Home and everything opened from it (Clear Speech's activity lists)
     @State private var homePath = NavigationPath()
-    @State private var progressPath = NavigationPath()
-    @State private var rewardsPath = NavigationPath()
-    @State private var parentsPath = NavigationPath()
 
-    /// The road map (S, R or L practice home) on screen, if any. Maps are shown in a layer above the
-    /// tabs AND the tab bar, sliding in from the right like a push, so the tab bar is simply covered —
-    /// nothing underneath moves or resizes.
+    /// The road map (R, L or F practice home) on screen, if any, sliding in from the right like a push.
+    /// (S opens its landscape jungle map directly.)
     @State private var roadMap: Route?
+
+    /// Grown-ups area (behind the gate) and the child's sticker book. No tab bar: the home screen's
+    /// top bar opens these.
+    @State private var showGrownUps = false
+    @State private var showStickerBook = false
 
     var body: some View {
         ZStack {
-            VStack(spacing: 0) {
-                ZStack {
-                    homeTab.opacity(selectedTab == .home ? 1 : 0)
-                    progressTab.opacity(selectedTab == .progress ? 1 : 0)
-                    rewardsTab.opacity(selectedTab == .rewards ? 1 : 0)
-                    parentsTab.opacity(selectedTab == .parents ? 1 : 0)
+            NavigationStack(path: $homePath) {
+                HomeScreenView(
+                    path: $homePath,
+                    onGrownUps: { showGrownUps = true },
+                    onStickerBook: { showStickerBook = true }
+                )
+                .toolbar(.hidden)
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .umbrella(let key) where key == "clear-speech":
+                        SoundPickerView(path: $homePath)
+                            .toolbar(.hidden)
+                    case .umbrella(let key):
+                        ActivityListView(umbrellaKey: key, path: $homePath)
+                            .toolbar(.hidden)
+                    default:
+                        Text("Coming soon")
+                    }
                 }
-
-                BMTabBar(selected: $selectedTab)
             }
+            .tint(.bmNavy)
 
             if let roadMap {
                 roadMapView(roadMap)
@@ -37,6 +47,12 @@ struct ContentView: View {
         .environment(\.openRoadMap, OpenRoadMapAction { route in
             withAnimation(Self.pushAnimation) { roadMap = route }
         })
+        .fullScreenCover(isPresented: $showGrownUps) {
+            GrownUpsArea(onClose: { showGrownUps = false })
+        }
+        .fullScreenCover(isPresented: $showStickerBook) {
+            StickerBookSheet(onClose: { showStickerBook = false })
+        }
     }
 
     private static let pushAnimation = Animation.easeInOut(duration: 0.35)
@@ -48,61 +64,9 @@ struct ContentView: View {
         case .sPracticeHome: SoundMapView(onDismiss: close)
         case .rPracticeHome: PirateMapView(onDismiss: close)
         case .lPracticeHome: SpaceMapView(onDismiss: close)
+        case .fPracticeHome: FarmMapView(onDismiss: close)
         default: EmptyView()
         }
-    }
-
-    // MARK: - Tab content
-
-    private var homeTab: some View {
-        NavigationStack(path: $homePath) {
-            HomeView(path: $homePath, switchTab: $selectedTab)
-                .toolbar(.hidden)
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .umbrella(let key) where key == "clear-speech":
-                        // Clear Speech is a set of speech sounds, each with its own world
-                        SoundPickerView(path: $homePath)
-                            .toolbar(.hidden)
-                    case .umbrella(let key):
-                        ActivityListView(umbrellaKey: key, path: $homePath)
-                            .toolbar(.hidden)
-                    default:
-                        Text("Coming soon")
-                    }
-                }
-        }
-        .tint(.bmNavy)
-    }
-
-    private var progressTab: some View {
-        NavigationStack(path: $progressPath) {
-            ProgressTabView()
-                .toolbar(.hidden)
-        }
-    }
-
-    private var rewardsTab: some View {
-        NavigationStack(path: $rewardsPath) {
-            RewardsTabView()
-                .toolbar(.hidden)
-        }
-    }
-
-    private var parentsTab: some View {
-        NavigationStack(path: $parentsPath) {
-            ParentsListView()
-                .toolbar(.hidden)
-                .navigationDestination(for: ParentsRoute.self) { route in
-                    switch route {
-                    case .tips: TipsView()
-                    case .settings: SettingsView()
-                    case .switchChild: SwitchChildView()
-                    case .subscription: Text("Subscription — coming soon")
-                    }
-                }
-        }
-        .tint(.bmNavy)
     }
 }
 
@@ -119,7 +83,7 @@ extension EnvironmentValues {
 }
 
 enum ParentsRoute: Hashable {
-    case tips, settings, switchChild, subscription
+    case progress, tips, settings, switchChild, subscription
 }
 
 #Preview {
