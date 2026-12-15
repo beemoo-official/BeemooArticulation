@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import StoreKit
 
@@ -25,6 +26,7 @@ final class AppSync {
     @ObservationIgnored private weak var profiles: ProfileStore?
     @ObservationIgnored private weak var progress: SProgressStore?
     @ObservationIgnored private weak var attempts: TrialLogger?
+    @ObservationIgnored private var revokedObserver: NSObjectProtocol?
 
     /// Debug-only: act as if the family has a subscription (no real ones exist until the Apple
     /// purchase step). Never in an App Store build.
@@ -42,6 +44,31 @@ final class AppSync {
         self.progress = progress
         self.attempts = attempts
         Self.current = self
+        // Apple tells a running app when the person stops using Sign in with Apple for it.
+        if revokedObserver == nil {
+            revokedObserver = NotificationCenter.default.addObserver(
+                forName: ASAuthorizationAppleIDProvider.credentialRevokedNotification, object: nil, queue: .main
+            ) { _ in
+                Task { @MainActor in await AppSync.current?.checkAppleSignIn() }
+            }
+        }
+    }
+
+    /// Signed in with Sign in with Apple: ask Apple whether the person still allows Beemoo. If
+    /// they removed it (Settings → Apple Account → Sign in with Apple), sign out on this phone.
+    /// Everything stays on the phone; only the saving to the account stops.
+    func checkAppleSignIn() async {
+        guard let appleUserID = session.appleUserID else { return }
+        let state = try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: appleUserID)
+        // nil = couldn't ask (offline etc.): leave things as they are.
+        guard state == .revoked || state == .notFound else { return }
+        if let api = apiClient {
+            await session.signOut(baseURL: api.baseURL)
+        } else {
+            session.forget()
+        }
+        service.resetUploadedCount()
+        status = "Signed out: Sign in with Apple was turned off for Beemoo"
     }
 
     static func hasSubscription() async -> Bool {

@@ -16,6 +16,9 @@ struct OnboardingNameView: View {
         GeometryReader { geo in
             let wide = geo.size.width > 600
             let compact = geo.size.height < 700
+            // Keyboard up on a phone: not enough room for Beemoo too, so the picture steps aside
+            // and the words keep their full size.
+            let keyboardShort = geo.size.height < 560
 
             VStack(spacing: 0) {
                 HStack {
@@ -24,24 +27,30 @@ struct OnboardingNameView: View {
                 }
                 .padding(.top, 8)
 
-                Image("beemoo_fly")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: wide ? 170 : (compact ? 100 : 130))
-                    .padding(.top, compact ? 0 : 8)
-                    .accessibilityHidden(true)
+                if !keyboardShort {
+                    Image("beemoo_fly")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: wide ? 170 : (compact ? 100 : 130))
+                        .padding(.top, compact ? 0 : 8)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
 
                 VStack(spacing: 8) {
                     Text("What's your child's name?")
                         .font(.baloo2(wide ? 40 : (compact ? 27 : 31)))
                         .foregroundStyle(Color.bmNavy)
                         .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Beemoo will use it to cheer them on.\nYou can skip this.")
                         .font(.nunito(wide ? 19 : 16))
                         .foregroundStyle(Color.bmNavy62)
                         .multilineTextAlignment(.center)
+                        // Never cut short with "…": always both lines.
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 12)
+                .padding(.top, keyboardShort ? 4 : 12)
 
                 HStack(spacing: 12) {
                     TextField("First name", text: $name)
@@ -103,6 +112,7 @@ struct OnboardingNameView: View {
             .frame(maxWidth: wide ? 480 : .infinity)
             .padding(.horizontal, 24)
             .frame(width: geo.size.width, height: geo.size.height)
+            .animation(.easeOut(duration: 0.25), value: keyboardShort)
             .background(Color.bmCream.ignoresSafeArea())
             .contentShape(Rectangle())
             .onTapGesture { fieldFocused = false }

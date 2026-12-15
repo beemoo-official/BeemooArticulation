@@ -48,8 +48,14 @@ struct ContentView: View {
             if showGate {
                 GrownUpsGateView(
                     onPass: {
-                        showGate = false
-                        showGrownUps = true
+                        // Parents' screens are upright (games stay sideways). The grown-ups area is
+                        // layered over the home screen (not a separate full screen), so the app
+                        // turns once: a separate screen made iOS turn each one in turn (a shimmy).
+                        OrientationHelper.lockParentPortrait()
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            showGate = false
+                            showGrownUps = true
+                        }
                     },
                     onClose: { withAnimation(.easeOut(duration: 0.2)) { showGate = false } }
                 )
@@ -61,8 +67,17 @@ struct ContentView: View {
         .environment(\.openRoadMap, OpenRoadMapAction { route in
             withAnimation(Self.pushAnimation) { roadMap = route }
         })
-        .fullScreenCover(isPresented: $showGrownUps) {
-            GrownUpsArea(onClose: { showGrownUps = false })
+        // Outside .ignoresSafeArea(.keyboard), so text fields in the grown-ups area move up for the keyboard.
+        .overlay {
+            if showGrownUps {
+                GrownUpsArea(onClose: {
+                    // Back to the games: sideways again, in the same single turn.
+                    OrientationHelper.restoreAppDefault()
+                    withAnimation(.easeOut(duration: 0.2)) { showGrownUps = false }
+                })
+                .background(Color.bmCream.ignoresSafeArea())
+                .transition(.opacity)
+            }
         }
         .fullScreenCover(isPresented: $showStickerBook) {
             StickerBookSheet(onClose: { showStickerBook = false })

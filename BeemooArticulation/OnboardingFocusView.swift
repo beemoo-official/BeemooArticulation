@@ -141,8 +141,10 @@ struct OnboardingFocusView: View {
                 RoundedRectangle(cornerRadius: BM.cardRadius)
                     .fill(isOn ? Self.selectedFill : .white)
                     .overlay {
+                        // Drawn inside the card's edge: a centred line would stick out half its width,
+                        // and the scroll area cuts that off at the sides.
                         RoundedRectangle(cornerRadius: BM.cardRadius)
-                            .stroke(isOn ? Self.selectedInk : Color.bmNavy09, lineWidth: isOn ? 2.5 : BM.cardBorderWidth)
+                            .strokeBorder(isOn ? Self.selectedInk : Color.bmNavy09, lineWidth: isOn ? 2.5 : BM.cardBorderWidth)
                     }
             }
         }

@@ -22,6 +22,9 @@ final class BackendSession {
     /// The Beemoo account's email (nil for an Apple-account sign-in).
     private(set) var email: String?
     var isSignedIn: Bool { token != nil }
+    /// Apple's id for the person, when this sign-in was made with Sign in with Apple (nil
+    /// otherwise). Used to ask Apple at launch whether they still allow Beemoo.
+    private(set) var appleUserID: String?
     /// Signed in to a Beemoo account (with an email), not just the Apple account.
     var hasAccount: Bool { isSignedIn && accountType == "account" }
 
@@ -32,6 +35,7 @@ final class BackendSession {
     private let appTransaction: () async throws -> String
     private static let accountTypeKey = "beemoo.auth.accountType"
     private static let emailKey = "beemoo.auth.email"
+    private static let appleUserIDKey = "beemoo.auth.appleUserID"
 
     init(keychain: KeychainStore = .signInToken,
          defaults: UserDefaults = .standard,
@@ -44,6 +48,7 @@ final class BackendSession {
         self.token = keychain.read()
         self.accountType = token == nil ? nil : defaults.string(forKey: Self.accountTypeKey)
         self.email = token == nil ? nil : defaults.string(forKey: Self.emailKey)
+        self.appleUserID = token == nil ? nil : defaults.string(forKey: Self.appleUserIDKey)
     }
 
     /// StoreKit's AppTransaction exactly as the App Store signed it.
@@ -127,7 +132,7 @@ final class BackendSession {
 
     /// Sends Apple's identity token and the nonce the app made; signs in (or creates) the account.
     func signInWithApple(baseURL: URL, identityToken: String, nonce: String,
-                         country: String, marketingOptOut: Bool) async -> CodeResult {
+                         country: String, marketingOptOut: Bool, appleUserID: String? = nil) async -> CodeResult {
         let (status, json) = await post(baseURL, "api/v1/auth/apple/", [
             "identityToken": identityToken, "nonce": nonce, "country": country,
             "marketingOptOut": marketingOptOut, "deviceName": UIDevice.current.name,
@@ -138,6 +143,10 @@ final class BackendSession {
             let account = json["account"] as? [String: Any]
             store(token: token, accountType: account?["type"] as? String ?? "account",
                   email: account?["email"] as? String)
+            if let appleUserID {
+                defaults.set(appleUserID, forKey: Self.appleUserIDKey)
+                self.appleUserID = appleUserID
+            }
             return .signedIn(created: json["created"] as? Bool ?? false)
         case 400, 403: return .refused(json["detail"] as? String ?? "Apple sign-in didn't work. Try again.")
         case 429: return .refused("Too many tries. Wait a little and try again.")
@@ -245,9 +254,11 @@ final class BackendSession {
         keychain.delete()
         defaults.removeObject(forKey: Self.accountTypeKey)
         defaults.removeObject(forKey: Self.emailKey)
+        defaults.removeObject(forKey: Self.appleUserIDKey)
         token = nil
         accountType = nil
         email = nil
+        appleUserID = nil
     }
 
     func authorizedRequest(_ url: URL) -> URLRequest {
@@ -260,9 +271,12 @@ final class BackendSession {
         keychain.save(token)
         defaults.set(accountType, forKey: Self.accountTypeKey)
         defaults.set(email, forKey: Self.emailKey)
+        // A new sign-in; Sign in with Apple sets its own id again right after this.
+        defaults.removeObject(forKey: Self.appleUserIDKey)
         self.token = token
         self.accountType = accountType
         self.email = email
+        self.appleUserID = nil
     }
 
     /// POSTs JSON without a token; returns (status, JSON object). Status 0 = no connection.

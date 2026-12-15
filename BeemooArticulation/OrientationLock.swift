@@ -51,9 +51,10 @@ enum OrientationHelper {
         requestGeometryUpdate(.portrait)
     }
 
-    /// Onboarding is upright on iPhone (parents fill it in, like ABCmouse and Speech Blubs).
-    /// iPad keeps rotating freely.
-    static func lockOnboardingPortrait() {
+    /// The rule: games and the home screen are sideways; everything for parents (setup,
+    /// sign-up and sign-in, the paywall, the grown-ups area and its settings) is upright on
+    /// iPhone, like ABCmouse's Parent Center. iPad keeps rotating freely.
+    static func lockParentPortrait() {
         guard UIDevice.current.userInterfaceIdiom != .pad else { return }
         lockPortrait()
     }

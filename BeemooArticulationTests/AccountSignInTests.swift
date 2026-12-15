@@ -156,5 +156,29 @@ extension StubServerTests {
             #expect(result == .refused("Google sign-in isn't set up yet."))
             #expect(!s.isSignedIn)
         }
+
+        // MARK: Remembering the Apple ID (to notice if the parent turns Sign in with Apple off)
+
+        @Test func appleSignInRemembersTheAppleIDUntilSignOut() async {
+            StubServer.answer = { _ in (200, ["token": "t1", "account": ["type": "account", "email": "a@b.co"]]) }
+            let s = makeSession()
+            _ = await s.signInWithApple(baseURL: base, identityToken: "x", nonce: "n", country: "US",
+                                        marketingOptOut: false, appleUserID: "001234.abcd")
+            #expect(s.appleUserID == "001234.abcd")
+            #expect(makeSession().appleUserID == "001234.abcd")
+            StubServer.answer = { _ in (204, [String: Any]()) }
+            await s.signOut(baseURL: base)
+            #expect(s.appleUserID == nil)
+            #expect(makeSession().appleUserID == nil)
+        }
+
+        @Test func otherSignInsForgetTheAppleID() async {
+            StubServer.answer = { _ in (200, ["token": "t1", "account": ["type": "account", "email": "a@b.co"]]) }
+            let s = makeSession()
+            _ = await s.signInWithApple(baseURL: base, identityToken: "x", nonce: "n", country: "US",
+                                        marketingOptOut: false, appleUserID: "001234.abcd")
+            _ = await s.verifyEmailCode(baseURL: base, email: "a@b.co", code: "123456")
+            #expect(s.appleUserID == nil)
+        }
     }
 }

@@ -66,6 +66,8 @@ struct BeemooArticulationApp: App {
                 }
                 purchases.start()
                 await purchases.refreshEntitlements()
+                // Signed in with Apple: still allowed by the parent's Apple ID? If not, sign out here.
+                await appSync.checkAppleSignIn()
                 if reachable {
                     // A subscription family on a new phone gets their child back instead of setup.
                     if !profileStore.hasProfile { loadingStatus = "Looking for saved progress..." }

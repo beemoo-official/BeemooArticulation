@@ -58,6 +58,12 @@ struct SettingsView: View {
 
     // MARK: - Activity (these drive RunnerSettings)
 
+    private static let wrongAnswerChoices: [(label: String, value: RunnerSettings.WrongAnswerResponse)] = [
+        ("Retry same screen", .retrySameScreen),
+        ("Advance anyway", .advanceAnyway),
+        ("Re-teach then retry", .reTeachThenRetry),
+    ]
+
     private var activitySection: some View {
         @Bindable var s = settings
         return settingsGroup("Activity") {
@@ -68,12 +74,34 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.bottom, 8)
 
-                Picker("Wrong answer", selection: $s.wrongAnswerResponse) {
-                    Text("Retry same screen").tag(RunnerSettings.WrongAnswerResponse.retrySameScreen)
-                    Text("Advance anyway").tag(RunnerSettings.WrongAnswerResponse.advanceAnyway)
-                    Text("Re-teach then retry").tag(RunnerSettings.WrongAnswerResponse.reTeachThenRetry)
+                // A list, not a segmented control: three long choices don't fit side by side
+                // on an upright phone.
+                VStack(spacing: 0) {
+                    ForEach(Self.wrongAnswerChoices, id: \.label) { choice in
+                        Button {
+                            s.wrongAnswerResponse = choice.value
+                        } label: {
+                            HStack {
+                                Text(choice.label)
+                                    .font(.nunito(14, weight: .bold))
+                                    .foregroundStyle(Color.bmNavy)
+                                Spacer()
+                                if s.wrongAnswerResponse == choice.value {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(Color.bmBlue)
+                                }
+                            }
+                            .padding(.vertical, 10)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(s.wrongAnswerResponse == choice.value ? .isSelected : [])
+                        if choice.value != Self.wrongAnswerChoices.last?.value {
+                            Divider()
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
                 .padding(.bottom, 14)
 
                 Text("Advance gating")

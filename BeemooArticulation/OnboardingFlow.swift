@@ -10,8 +10,11 @@ struct OnboardingFlow: View {
     @Environment(AppSync.self) private var appSync
     @Environment(PurchaseService.self) private var purchases
 
-    private enum Page { case welcome, name, focus, offer }
+    private enum Page: Int { case welcome, name, focus, offer }
     @State private var page: Page = .welcome
+    /// Going forward: the new page comes in from the right and the old one leaves to the left
+    /// (like a normal iPhone push). Going back: the reverse.
+    @State private var forward = true
     /// Answers collected so far.
     @State private var nameText = ""
     @State private var focusAreas: [String] = []
@@ -24,10 +27,10 @@ struct OnboardingFlow: View {
             case .welcome:
                 OnboardingWelcomeView(onStart: { go(.name) },
                                       onHaveAccount: { accountMode = .logIn })
-                    .transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                    .transition(push)
             case .name:
                 OnboardingNameView(name: $nameText, onBack: { go(.welcome) }, onContinue: { go(.focus) })
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(push)
             case .focus:
                 OnboardingFocusView(umbrellas: apiClient.catalog.umbrellas,
                                     selected: $focusAreas,
@@ -41,7 +44,7 @@ struct OnboardingFlow: View {
                                             go(.offer)
                                         }
                                     })
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(push)
             case .offer:
                 OnboardingOfferView(
                     onSubscribed: { signed in
@@ -73,12 +76,23 @@ struct OnboardingFlow: View {
                 accountFinished(mode: mode, signedIn: signedIn)
             }
         }
-        .onAppear { OrientationHelper.lockOnboardingPortrait() }
+        .onAppear { OrientationHelper.lockParentPortrait() }
         .onDisappear { OrientationHelper.restoreAppDefault() }
     }
 
+    private var push: AnyTransition {
+        forward
+            ? .asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading))
+            : .asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .trailing))
+    }
+
     private func go(_ next: Page) {
-        withAnimation(.easeInOut(duration: BM.transitionDuration)) { page = next }
+        // Set the direction first, so the page that's leaving already has the right slide when
+        // the page changes on the next pass.
+        forward = next.rawValue > page.rawValue
+        DispatchQueue.main.async {
+            withAnimation(.easeInOut(duration: BM.transitionDuration)) { page = next }
+        }
     }
 
     /// After the sign-in screen closes. A child put back from the account means setup is over

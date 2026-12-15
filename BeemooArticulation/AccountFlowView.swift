@@ -85,6 +85,8 @@ struct AccountFlowView: View {
             }
         }
         .disabled(busy)
+        // A parents' screen: always upright on iPhone, wherever it's opened from.
+        .onAppear { OrientationHelper.lockParentPortrait() }
     }
 
     // MARK: - Steps
@@ -276,7 +278,7 @@ struct AccountFlowView: View {
             Task {
                 let result = await appSync.session.signInWithApple(
                     baseURL: apiClient.baseURL, identityToken: identityToken, nonce: appleNonce,
-                    country: country, marketingOptOut: !inUS && optOut)
+                    country: country, marketingOptOut: !inUS && optOut, appleUserID: credential.user)
                 switch result {
                 case .signedIn:
                     await appSync.afterAccountSignIn()
