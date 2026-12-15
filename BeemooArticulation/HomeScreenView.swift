@@ -22,6 +22,7 @@ struct HomeScreenView: View {
     @Environment(SProgressStore.self) private var sProgress
     @Environment(TrialLogger.self) private var trialLogger
     @Environment(RunnerSettings.self) private var runnerSettings
+    @Environment(ProfileStore.self) private var profileStore
 
     @State private var wiggling: String?
 
@@ -355,7 +356,14 @@ struct HomeScreenView: View {
     // MARK: - Coming-soon categories
 
     private var clearSpeech: Umbrella? { apiClient.catalog.umbrellas.first { $0.key == "clear-speech" } }
-    private var comingSoon: [Umbrella] { apiClient.catalog.umbrellas.filter { $0.key != "clear-speech" } }
+    /// Categories without content yet. The ones the parent picked in setup come first, in the
+    /// order they picked them; the rest keep catalog order.
+    private var comingSoon: [Umbrella] {
+        let rest = apiClient.catalog.umbrellas.filter { $0.key != "clear-speech" }
+        let picked = profileStore.profile?.focusAreas ?? []
+        let rank = { (u: Umbrella) in picked.firstIndex(of: u.key) ?? (picked.count + (rest.firstIndex { $0.key == u.key } ?? 0)) }
+        return rest.sorted { rank($0) < rank($1) }
+    }
 
     private func teaser(_ umbrella: Umbrella, m: HomeMetrics) -> some View {
         VStack(alignment: .leading, spacing: 8 * m.k) {

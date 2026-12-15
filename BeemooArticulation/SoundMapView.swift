@@ -217,9 +217,11 @@ struct LegacySoundMapView: View {
     private func launchLevel(_ level: Int) {
         let activityId = "s-sound-level-\(level)"
         let config = SeedData.loadActivityConfig(activityId)
+        let runStart = Date()
         let runner = ActivityRunnerView(config: config) { [self] in
-            // Score this run from the trials it logged
-            let trials = trialLogger.records().filter { $0.activityId == activityId }
+            // Score this run only from the attempts it logged (saved attempts from earlier
+            // runs of the same level are kept on the device but don't count here).
+            let trials = trialLogger.records().filter { $0.activityId == activityId && $0.timestamp >= runStart }
             let firstAttemptCorrect = trials.filter { $0.firstAttemptOutcome == "correct" }.count
             progressStore.recordLevelCompletion(
                 level: level,
@@ -228,6 +230,7 @@ struct LegacySoundMapView: View {
                 trialThreshold: runnerSettings.trialThreshold,
                 accuracyThreshold: runnerSettings.accuracyThreshold
             )
+            AppSync.current?.syncSoon()   // signed-in families: send this run to the server
             LandscapePresenter.dismiss()
         }
         .environment(apiClient)

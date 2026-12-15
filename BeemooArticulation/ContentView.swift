@@ -11,6 +11,8 @@ struct ContentView: View {
     /// Grown-ups area (behind the gate) and the child's sticker book. No tab bar: the home screen's
     /// top bar opens these.
     @State private var showGrownUps = false
+    /// The grown-ups gate, popped up over the home screen before the grown-ups area opens.
+    @State private var showGate = false
     @State private var showStickerBook = false
 
     var body: some View {
@@ -18,7 +20,7 @@ struct ContentView: View {
             NavigationStack(path: $homePath) {
                 HomeScreenView(
                     path: $homePath,
-                    onGrownUps: { showGrownUps = true },
+                    onGrownUps: { withAnimation(.easeOut(duration: 0.2)) { showGate = true } },
                     onStickerBook: { showStickerBook = true }
                 )
                 .toolbar(.hidden)
@@ -41,6 +43,18 @@ struct ContentView: View {
                 roadMapView(roadMap)
                     .transition(.move(edge: .trailing))
                     .zIndex(1)
+            }
+
+            if showGate {
+                GrownUpsGateView(
+                    onPass: {
+                        showGate = false
+                        showGrownUps = true
+                    },
+                    onClose: { withAnimation(.easeOut(duration: 0.2)) { showGate = false } }
+                )
+                .transition(.opacity)
+                .zIndex(2)
             }
         }
         .ignoresSafeArea(.keyboard)
@@ -83,13 +97,14 @@ extension EnvironmentValues {
 }
 
 enum ParentsRoute: Hashable {
-    case progress, tips, settings, switchChild, subscription
+    case progress, tips, settings, switchChild, subscription, account
 }
 
 #Preview {
     ContentView()
         .environment(APIClient())
-        .environment(TrialLogger())
+        .environment(TrialLogger(fileURL: nil))
         .environment(RunnerSettings())
         .environment(SProgressStore())
+        .environment(ProfileStore())
 }

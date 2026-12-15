@@ -4,6 +4,11 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(APIClient.self) private var apiClient
     @Environment(RunnerSettings.self) private var settings
+    @Environment(ProfileStore.self) private var profileStore
+    #if DEBUG
+    @Environment(AppSync.self) private var appSync
+    @AppStorage(AppSync.treatAsSubscribedKey) private var treatAsSubscribed = false
+    #endif
 
     var body: some View {
         ScrollView {
@@ -15,6 +20,9 @@ struct SettingsView: View {
                     activitySection
                     audioSection
                     accountSection
+                    #if DEBUG
+                    testingSection
+                    #endif
                 }
                 .padding(.horizontal, BM.sectionPadH)
                 .padding(.top, 12)
@@ -111,6 +119,54 @@ struct SettingsView: View {
             settingsRow("Sign out", value: "")
         }
     }
+
+    #if DEBUG
+    // MARK: - Testing (debug builds only)
+
+    /// Clears the child profile so the app returns to onboarding. Progress is not touched.
+    private var testingSection: some View {
+        settingsGroup("Testing") {
+            Button {
+                profileStore.reset()
+            } label: {
+                settingsRow("Restart onboarding", value: "")
+            }
+            .buttonStyle(.plain)
+
+            // Server sync, before real subscriptions exist (see TODO.md).
+            Toggle(isOn: $treatAsSubscribed) {
+                Text("Treat as subscribed")
+                    .font(.nunito(12, weight: .bold))
+                    .foregroundStyle(Color.bmNavy)
+            }
+            .padding(.vertical, 4)
+            Text(appSync.status)
+                .font(.nunito(11))
+                .foregroundStyle(Color.bmNavy62)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
+            Text(appSync.subscriptionStatus)
+                .font(.nunito(11))
+                .foregroundStyle(Color.bmNavy62)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
+            Button {
+                Task {
+                    if !appSync.session.isSignedIn { await appSync.onLaunch() } else { await appSync.syncNow() }
+                }
+            } label: {
+                settingsRow("Sync now", value: appSync.session.isSignedIn ? "Signed in" : "")
+            }
+            .buttonStyle(.plain)
+            Button {
+                Task { await appSync.signOut() }
+            } label: {
+                settingsRow("Sign out of server", value: "")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+    #endif
 
     // MARK: - Helpers
 

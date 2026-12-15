@@ -1,3 +1,4 @@
+import GoogleSignIn
 import SwiftUI
 import UIKit
 
@@ -8,19 +9,39 @@ struct BeemooArticulationApp: App {
     @State private var trialLogger = TrialLogger()
     @State private var runnerSettings = RunnerSettings()
     @State private var sProgressStore = SProgressStore()
+    @State private var profileStore = ProfileStore()
+    @State private var appSync = AppSync()
+    @State private var purchases = PurchaseService()
 
     @State private var appReady = false
     @State private var loadingStatus = "Starting up..."
+
+    init() {
+        // A fresh install opens upright on iPhone for onboarding; everything after is landscape.
+        if UIDevice.current.userInterfaceIdiom != .pad, !ProfileStore.hasStoredProfile() {
+            AppDelegate.orientationLock.mask = .portrait
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
             ZStack {
                 if appReady {
-                    ContentView()
+                    Group {
+                        // No child profile yet (fresh install, or "Restart onboarding") → setup first.
+                        if profileStore.hasProfile {
+                            ContentView()
+                        } else {
+                            OnboardingFlow()
+                        }
+                    }
                         .environment(apiClient)
                         .environment(trialLogger)
                         .environment(runnerSettings)
                         .environment(sProgressStore)
+                        .environment(profileStore)
+                        .environment(appSync)
+                        .environment(purchases)
                         .transition(.opacity)
                 }
 
@@ -29,12 +50,28 @@ struct BeemooArticulationApp: App {
                 }
             }
             .animation(.easeOut(duration: 0.4), value: appReady)
+            // Google sign-in comes back to the app through its URL scheme.
+            .onOpenURL { url in _ = GIDSignIn.sharedInstance.handle(url) }
             .task {
+                apiClient.profileStore = profileStore
                 // Check backend connectivity
                 loadingStatus = "Connecting to server..."
                 let reachable = await checkBackend()
 
+                appSync.attach(apiClient: apiClient, profiles: profileStore,
+                               progress: sProgressStore, attempts: trialLogger)
+                // Renewals and purchases made elsewhere arrive here; the server records them.
+                purchases.onTransactionUpdate = { signed in
+                    Task { await appSync.recordPurchase(signedTransaction: signed) }
+                }
+                purchases.start()
+                await purchases.refreshEntitlements()
                 if reachable {
+                    // A subscription family on a new phone gets their child back instead of setup.
+                    if !profileStore.hasProfile { loadingStatus = "Looking for saved progress..." }
+                    if await appSync.onLaunch() {
+                        OrientationHelper.restoreAppDefault()
+                    }
                     loadingStatus = "Ready!"
                 } else {
                     loadingStatus = "Could not reach server. Check WiFi."

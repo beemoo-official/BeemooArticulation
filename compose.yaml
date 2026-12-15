@@ -1,18 +1,51 @@
-# BEEMOO local backend.
+# BEEMOO local backend: the Django server plus its PostgreSQL database.
 #
 #   Start (and keep running in the background):   docker compose up -d
 #   See the server log:                            docker compose logs -f backend
 #   Stop:                                          docker compose down
 #   After changing requirements.txt:               docker compose up -d --build
+#   After adding a migration:                      docker compose exec backend python manage.py migrate
+#   Open the database in psql:                     docker compose exec db psql -U beemoo beemoo
 #
-# The backend folder is mounted live, so code edits, the SQLite database and new media files are picked up
-# without rebuilding (Django's dev server reloads on code changes). "restart: unless-stopped" brings the server
-# back by itself whenever Docker Desktop starts, e.g. after the Mac restarts.
+# The backend folder is mounted live, so code edits and new media files are picked up without rebuilding
+# (Django's dev server reloads on code changes). The database lives in the "pgdata" Docker volume, so it
+# survives restarts and "docker compose down" (only "docker compose down -v" erases it).
+# "restart: unless-stopped" brings both back by themselves whenever Docker Desktop starts.
 services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: beemoo
+      POSTGRES_USER: beemoo
+      POSTGRES_PASSWORD: beemoo-local-only   # local development only; AWS gets its own secret
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"   # reachable from this Mac only (for psql or a database app), not the network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U beemoo -d beemoo"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
   backend:
     build: ./backend
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: beemoo
+      POSTGRES_USER: beemoo
+      POSTGRES_PASSWORD: beemoo-local-only
+      # Google sign-in: the iOS client id from Google Cloud (project beemoo-517817). Not a secret.
+      GOOGLE_CLIENT_IDS: 746958148000-0i5krgvj66t822731kh3p10q0ki4lbl1.apps.googleusercontent.com
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  pgdata:

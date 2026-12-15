@@ -12,6 +12,7 @@ struct ParentsListView: View {
                     parentRow("Settings", icon: "gearshape.fill", route: .settings)
                     parentRow("Switch Child", icon: "person.2.fill", route: .switchChild)
                     parentRow("Subscription", icon: "creditcard.fill", route: .subscription)
+                    parentRow("Account", icon: "person.crop.circle.fill", route: .account)
                 }
                 .padding(.horizontal, BM.sectionPadH)
                 .padding(.top, 12)

@@ -1,10 +1,16 @@
 from django.contrib import admin
-from .models import Child, Trial
+from .models import Child, SoundProgress, Trial
 
 
 @admin.register(Child)
 class ChildAdmin(admin.ModelAdmin):
-    list_display = ["name", "user", "created"]
+    list_display = ["name", "user", "focus_areas", "created"]
+    search_fields = ["name", "user__email"]
+
+
+@admin.register(SoundProgress)
+class SoundProgressAdmin(admin.ModelAdmin):
+    list_display = ["child", "sound", "highest_unlocked_level", "updated"]
 
 
 @admin.register(Trial)

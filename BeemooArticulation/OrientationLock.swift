@@ -51,6 +51,23 @@ enum OrientationHelper {
         requestGeometryUpdate(.portrait)
     }
 
+    /// Onboarding is upright on iPhone (parents fill it in, like ABCmouse and Speech Blubs).
+    /// iPad keeps rotating freely.
+    static func lockOnboardingPortrait() {
+        guard UIDevice.current.userInterfaceIdiom != .pad else { return }
+        lockPortrait()
+    }
+
+    /// Back to the app's normal orientation: landscape on iPhone, free on iPad.
+    static func restoreAppDefault() {
+        let lock = AppDelegate.orientationLock
+        let target = OrientationLock.appDefault
+        guard lock.mask != target else { return }
+        lock.mask = target
+        guard UIDevice.current.userInterfaceIdiom != .pad else { return }
+        requestGeometryUpdate(.landscapeRight)
+    }
+
     private static func requestGeometryUpdate(_ orientation: UIInterfaceOrientation) {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })

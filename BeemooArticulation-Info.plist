@@ -19,6 +19,19 @@
 	<array>
 		<string>_http._tcp</string>
 	</array>
+	<key>GIDClientID</key>
+	<string>746958148000-0i5krgvj66t822731kh3p10q0ki4lbl1.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Google sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.746958148000-0i5krgvj66t822731kh3p10q0ki4lbl1</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Baloo2-VariableFont_wght.ttf</string>

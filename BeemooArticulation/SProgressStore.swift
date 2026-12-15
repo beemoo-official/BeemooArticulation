@@ -27,7 +27,7 @@ final class SProgressStore {
         }
     }
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     private enum Keys {
         static let highestLevel = "beemoo.s.highestUnlockedLevel"
@@ -35,7 +35,8 @@ final class SProgressStore {
         static let levelTrialCounts = "beemoo.s.levelTrialCounts"
     }
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         let stored = defaults.integer(forKey: Keys.highestLevel)
         self.highestUnlockedLevel = max(stored, 1)
 
@@ -74,6 +75,22 @@ final class SProgressStore {
                 highestUnlockedLevel = level + 1
             }
         }
+    }
+
+    /// Brings in progress saved on the server (e.g. on a new phone). Same rule as the server's merge:
+    /// the higher unlocked level wins, and for each level the run with more trials wins.
+    func mergeRestored(highestUnlockedLevel restored: Int, levelAccuracy restoredAccuracy: [Int: Double],
+                       levelTrialCounts restoredCounts: [Int: Int]) {
+        highestUnlockedLevel = min(8, max(highestUnlockedLevel, restored))
+        var accuracy = levelAccuracy
+        var counts = levelTrialCounts
+        for level in Set(restoredAccuracy.keys).union(restoredCounts.keys)
+        where restoredCounts[level, default: 0] >= counts[level, default: 0] {
+            if let a = restoredAccuracy[level] { accuracy[level] = a }
+            if let c = restoredCounts[level] { counts[level] = c }
+        }
+        levelAccuracy = accuracy
+        levelTrialCounts = counts
     }
 
     /// Levels finished at least once

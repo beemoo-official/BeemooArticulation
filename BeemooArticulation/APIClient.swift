@@ -3,7 +3,9 @@ import SwiftUI
 @Observable
 final class APIClient {
     var catalog: Catalog
-    var childName: String = "Emma"
+    /// Set by the app at launch. The child's name comes from the stored profile.
+    var profileStore: ProfileStore?
+    var childName: String { profileStore?.displayName ?? ProfileStore.defaultName }
     var activitiesCompletedToday: Int = 0
 
     /// Base URL for the Django backend. On a real device it is chosen at launch by `findServer()`

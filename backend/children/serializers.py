@@ -1,12 +1,66 @@
 from rest_framework import serializers
-from .models import Child, Trial
+from .models import Child, SoundProgress, Trial
+
+MAX_FOCUS_AREAS = 10
+
+
+def clean_focus_areas(value):
+    if not isinstance(value, list) or len(value) > MAX_FOCUS_AREAS:
+        raise serializers.ValidationError("Send a list of up to 10 category keys.")
+    keys = []
+    for item in value:
+        if not isinstance(item, str) or not item or len(item) > 50:
+            raise serializers.ValidationError("Each category key must be a short piece of text.")
+        if item not in keys:
+            keys.append(item)
+    return keys
+
+
+class SoundProgressSerializer(serializers.ModelSerializer):
+    highestUnlockedLevel = serializers.IntegerField(source="highest_unlocked_level", min_value=1, max_value=99)
+    levelAccuracy = serializers.DictField(source="level_accuracy", child=serializers.FloatField(min_value=0, max_value=1),
+                                          required=False, default=dict)
+    levelTrialCounts = serializers.DictField(source="level_trial_counts", child=serializers.IntegerField(min_value=0),
+                                             required=False, default=dict)
+
+    class Meta:
+        model = SoundProgress
+        fields = ["sound", "highestUnlockedLevel", "levelAccuracy", "levelTrialCounts", "updated"]
+        read_only_fields = ["updated"]
+        # The (child, sound) uniqueness is handled by the import's merge, not by the serializer.
+        validators = []
+
+    def validate_levelAccuracy(self, value):
+        return self._level_keys(value)
+
+    def validate_levelTrialCounts(self, value):
+        return self._level_keys(value)
+
+    @staticmethod
+    def _level_keys(value):
+        for key in value:
+            if not str(key).isdigit() or not 1 <= int(key) <= 99:
+                raise serializers.ValidationError("Level keys must be level numbers.")
+        return {str(int(k)): v for k, v in value.items()}
 
 
 class ChildSerializer(serializers.ModelSerializer):
+    clientId = serializers.UUIDField(source="client_id", required=False, allow_null=True)
+    focusAreas = serializers.JSONField(source="focus_areas", required=False)
+    progress = SoundProgressSerializer(source="sound_progress", many=True, read_only=True)
+
     class Meta:
         model = Child
-        fields = ["id", "name", "created"]
-        read_only_fields = ["id", "created"]
+        fields = ["id", "clientId", "name", "focusAreas", "progress", "created", "updated"]
+        read_only_fields = ["id", "created", "updated"]
+        validators = []  # client_id uniqueness is checked per parent in the views
+
+    def validate_name(self, value):
+        # Same cleanup as the app: collapse spaces, at most 20 characters.
+        return " ".join(value.split())[:20]
+
+    def validate_focusAreas(self, value):
+        return clean_focus_areas(value)
 
 
 class TrialSerializer(serializers.ModelSerializer):
@@ -31,11 +85,19 @@ class TrialSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        validated_data["child"] = self.context["child"]
-        return Trial.objects.update_or_create(
-            client_trial_id=validated_data["client_trial_id"],
-            defaults=validated_data,
-        )[0]
+        """Saves a trial; the same trial sent again (a retry) updates it instead of duplicating."""
+        child = self.context["child"]
+        existing = Trial.objects.filter(client_trial_id=validated_data["client_trial_id"]).first()
+        if existing is not None:
+            if existing.child_id != child.id:
+                # Belongs to another child: never move or overwrite it.
+                return existing
+            for k, v in validated_data.items():
+                setattr(existing, k, v)
+            existing.save()
+            return existing
+        validated_data["child"] = child
+        return Trial.objects.create(**validated_data)
 
 
 class ProgressSerializer(serializers.Serializer):

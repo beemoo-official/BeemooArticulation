@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -42,6 +43,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'catalog',
     'children',
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -62,6 +64,16 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
     ],
+    # The app signs in with a per-device token ("Authorization: Token <key>"); the session
+    # is for the Django admin. Endpoints stay open unless they ask for a signed-in parent.
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'accounts.authentication.DeviceTokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    # Sign-up and sign-in attempts per IP address, to slow down password guessing.
+    'DEFAULT_THROTTLE_RATES': {
+        'auth': '10/minute',
+    },
 }
 
 SPECTACULAR_SETTINGS = {
@@ -92,12 +104,29 @@ WSGI_APPLICATION = 'beemoo.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# PostgreSQL. compose.yaml starts it and passes these settings to the backend; on AWS the
+# same names will point at the RDS database. If POSTGRES_HOST isn't set (manage.py run
+# outside Docker), it falls back to the old SQLite file.
+if os.environ.get('POSTGRES_HOST'):
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('POSTGRES_DB', 'beemoo'),
+            'USER': os.environ.get('POSTGRES_USER', 'beemoo'),
+            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+            'HOST': os.environ['POSTGRES_HOST'],
+            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+            'CONN_MAX_AGE': 60,           # reuse connections between requests
+            'CONN_HEALTH_CHECKS': True,   # drop a reused connection if the database restarted
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
@@ -136,6 +165,28 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Sender for sign-in emails (the address is still to be decided: plan decision 2).
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <hello@beemoo.com>')
+# Where the "Sign in to Beemoo" button in the email points; the app will open it as a
+# Universal Link once beemoo.com is set up for that.
+BEEMOO_SIGNIN_LINK_BASE = os.environ.get('BEEMOO_SIGNIN_LINK_BASE', 'https://beemoo.com/app/sign-in')
+
+# Apple (App Store) settings, used to check the app's signed proof of the parent's Apple account.
+APPLE_BUNDLE_ID = os.environ.get('APPLE_BUNDLE_ID', 'beemoo.BeemooArticulation')
+# The app's numeric App Store id; needed before App Store (Production) data can be accepted.
+APPLE_APP_APPLE_ID = int(os.environ['APPLE_APP_APPLE_ID']) if os.environ.get('APPLE_APP_APPLE_ID') else None
+# "Xcode" data (StoreKit testing in Xcode) isn't signed by Apple, so it's only accepted while
+# developing. Production servers must accept Sandbox too (TestFlight and App Review use it).
+APPLE_ALLOWED_ENVIRONMENTS = [e.strip() for e in os.environ.get(
+    'APPLE_ALLOWED_ENVIRONMENTS',
+    'Production,Sandbox,Xcode' if DEBUG else 'Production,Sandbox').split(',') if e.strip()]
+# Ask Apple whether its certificates have been revoked (needs internet; on in production).
+# Google sign-in: the iOS OAuth client id(s) from Google Cloud (comma-separated). Not a secret.
+# Empty = "Continue with Google" is refused with 503 "not set up".
+GOOGLE_CLIENT_IDS = [c.strip() for c in os.environ.get('GOOGLE_CLIENT_IDS', '').split(',') if c.strip()]
+
+APPLE_ONLINE_CHECKS = os.environ.get('APPLE_ONLINE_CHECKS', '0' if DEBUG else '1') == '1'
+
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
@@ -143,8 +194,10 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+# Until SendGrid is set up (plan decision 2) emails are printed to the server log
+# (`docker compose logs -f backend`) instead of being sent.
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'),
     },
 }
