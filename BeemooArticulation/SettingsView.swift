@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(AppSync.self) private var appSync
     #if DEBUG
     @AppStorage(AppSync.treatAsSubscribedKey) private var treatAsSubscribed = false
+    @State private var serverChanged = false
     #endif
     @State private var confirmDelete = false
     @State private var deleting = false
@@ -211,6 +212,31 @@ struct SettingsView: View {
                 settingsRow("Restart onboarding", value: "")
             }
             .buttonStyle(.plain)
+
+            // Which backend: the Mac (Docker) or AWS. A sign-in on one isn't valid on the other,
+            // so switching signs this device out of the server; it applies at the next launch.
+            Picker(selection: Binding(
+                get: { APIClient.chosenServer },
+                set: { server in
+                    UserDefaults.standard.set(server.rawValue, forKey: APIClient.serverKey)
+                    appSync.session.forget()
+                    appSync.service.resetUploadedCount()
+                    serverChanged = true
+                }
+            )) {
+                ForEach(APIClient.Server.allCases, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                Text("Server")
+                    .font(.nunito(12, weight: .bold))
+                    .foregroundStyle(Color.bmNavy)
+            }
+            .padding(.vertical, 4)
+            if serverChanged {
+                Text("Close and reopen Beemoo to use the new server.")
+                    .font(.nunito(11, weight: .bold))
+                    .foregroundStyle(Color(hex: "C62828"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             // Server sync, before real subscriptions exist (see TODO.md).
             Toggle(isOn: $treatAsSubscribed) {

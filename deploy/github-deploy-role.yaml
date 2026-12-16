@@ -7,7 +7,9 @@ Description: >-
 Parameters:
   GitHubRepo:
     Type: String
-    Default: beemoo-official/BeemooArticulation
+    # GitHub's "immutable" form (owner@id/repo@id), shown in the repo's Settings → Actions → OIDC.
+    # It stays tied to this exact repository even if a name is later reused elsewhere.
+    Default: beemoo-official@54694016/BeemooArticulation@1363462566
   Branch:
     Type: String
     Default: main

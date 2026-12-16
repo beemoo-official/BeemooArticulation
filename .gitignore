@@ -1,3 +1,6 @@
 # Secrets: never commit these (e.g. the Sign in with Apple key, AuthKey_*.p8)
 backend/secrets/
 *.p8
+
+# Claude's local settings on this Mac (not for the repo)
+.claude/settings.local.json

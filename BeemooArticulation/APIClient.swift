@@ -20,8 +20,32 @@ final class APIClient {
     private static let port = 8000
     private static let lastHostKey = "beemoo.lastServerHost"
 
+    /// Which backend the app talks to. Debug builds choose in Settings → Testing (the Mac by
+    /// default); other builds always use AWS. A change takes effect at the next launch.
+    enum Server: String, CaseIterable {
+        case mac, aws
+        var title: String { self == .mac ? "This Mac" : "AWS" }
+    }
+    static let serverKey = "beemoo.server"
+    static let awsBaseURL = URL(string: "https://api.beemoo.com")!
+    /// Sounds and pictures on AWS (S3, deploy/beemoo-aws.yaml output MediaBaseUrl). Changes to a
+    /// CloudFront address once AWS lets the account use CloudFront (see TODO.md).
+    static let awsMediaBaseURL = URL(string: "https://beemoo-mediabucket-g8clns4ssfpi.s3.us-east-1.amazonaws.com/")!
+    static var chosenServer: Server {
+        #if DEBUG
+        Server(rawValue: UserDefaults.standard.string(forKey: serverKey) ?? "") ?? .mac
+        #else
+        .aws
+        #endif
+    }
+
     init() {
         self.catalog = SeedData.loadCatalog()
+        if Self.chosenServer == .aws {
+            self.baseURL = Self.awsBaseURL
+            self.mediaBaseURL = Self.awsMediaBaseURL
+            return
+        }
         #if targetEnvironment(simulator)
         let host = "localhost"
         #else
@@ -50,6 +74,13 @@ final class APIClient {
     /// Tries each candidate host once (short timeout). On success, points the app at that host,
     /// remembers it for next launch and returns true.
     func findServer() async -> Bool {
+        if Self.chosenServer == .aws {
+            var request = URLRequest(url: Self.awsBaseURL.appendingPathComponent("healthz"))
+            request.timeoutInterval = 8
+            let ok = ((try? await URLSession.shared.data(for: request))?.1 as? HTTPURLResponse)?.statusCode == 200
+            print(ok ? "✅ APIClient: AWS backend answered" : "⚠️ APIClient: no answer from AWS backend")
+            return ok
+        }
         for host in serverCandidates {
             let url = Self.base(for: host)
             var request = URLRequest(url: url)
