@@ -36,6 +36,9 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '*' i
                  if h.strip()]
 CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h != '*']
 
+# The Django admin site (/admin/). Always there locally; on AWS only when asked for.
+ADMIN_ENABLED = os.environ.get('DJANGO_ADMIN_ENABLED', '1' if DEBUG else '0') == '1'
+
 
 # Application definition
 
@@ -189,6 +192,17 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Cache, used for the rate limits on sign-in tries and emailed codes. Locally: in memory. On AWS
+# (DJANGO_CACHE=database): a table in PostgreSQL, so every worker process and every server copy
+# counts the same tries (an in-memory count is per process, which lets each one allow the limit).
+if os.environ.get('DJANGO_CACHE') == 'database':
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+            'LOCATION': 'django_cache',
+        }
+    }
 
 # Sender for sign-in emails (the address is still to be decided: plan decision 2).
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <hello@beemoo.com>')

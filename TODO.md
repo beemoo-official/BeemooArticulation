@@ -42,7 +42,7 @@ Order agreed Dec 14, 2026:
 - [ ] Anthony: back up `AuthKey_DWQ9F4DQ9K.p8` somewhere safe (e.g. password manager) and then delete the copy in Downloads. Apple can't re-download it. The server's copy is in `backend/secrets/` (ignored by git and Docker).
 - [ ] Try Sign in with Apple + "Delete my account" end to end on the iPhone (needs `docker compose up -d` first). Sign-ins from before Dec 15 have no refresh token; sign in with Apple again once.
 - [ ] AWS: give the server the Sign in with Apple key through a secret store, not a file in the image.
-- [ ] Before AWS: store Sign in with Apple refresh tokens encrypted (they're plain text in the database for now).
+- [ ] Before real families sign up: store Sign in with Apple refresh tokens encrypted (plain text in the database for now; the server is on AWS but has no real users yet).
 - [ ] Locked-content pop-up (after "what stays free" is decided).
 - [ ] Full QA pass with screenshots of every screen.
 - [ ] Check the end-of-setup offer screen on the iPhone 17 Pro Max and iPad Pro 13 (only checked on the iPhone 17e).
@@ -58,7 +58,8 @@ Order agreed Dec 14, 2026:
 ## Before going live on AWS (Claude, with Anthony for accounts)
 
 - [ ] Production settings: real `SECRET_KEY` from a secret store (the current one is a development key), `DEBUG` off, `ALLOWED_HOSTS` limited, CORS limited, real database password.
-- [ ] Rate limits (sign-in tries, email codes) need a shared cache (e.g. Redis) and the real client address from the load balancer.
+- [x] Rate limits use a shared cache and the real client address from the load balancer (Dec 15).
+- [x] Security tidy-up (Dec 15): old IAM user `beemoo-s3-user`'s 3-year-old access key deactivated (reactivate in IAM if something needed it; delete later). On AWS the API docs/schema and the Django admin are switched off (`DJANGO_ADMIN_ENABLED=1` brings the admin back). Rate limits now count in a shared PostgreSQL cache table (`DJANGO_CACHE=database`), so all worker processes and server copies share one count. Alerts to support@beemoo.com (confirm AWS's "Subscription Confirmation" email once): server down 2 min, 10+ server errors in 5 min, slow (p90 > 2 s for 15 min), database CPU > 80%, storage < 2 GB, memory < 64 MB. Server tests: 146 (also run with the database cache).
 - [x] Backend live on AWS (Dec 15): https://api.beemoo.com (ECS Fargate x86 behind an HTTPS load balancer, RDS PostgreSQL 17, media on S3 `beemoo-mediabucket-g8clns4ssfpi`, secrets in Secrets Manager, $100/month budget alert to support@beemoo.com). Deploys automatically on push to main via GitHub Actions (`.github/workflows/backend-deploy.yml`: tests → AWS setup → media → image → rollout → health check); AWS trusts only this repo's main branch through GitHub's immutable OIDC ID (`deploy/github-deploy-role.yaml`, role `beemoo-github-deploy`, no stored keys). Cloudflare: certificate-check CNAME + `api` CNAME → load balancer (DNS only). App: Settings → Testing → Server (This Mac / AWS; debug builds default to the Mac, other builds always AWS); simulator connected to AWS. Latency from the Mac: ~32 ms per request on an open connection, ~120 ms with a new connection, 0.4–0.8 s for the first request after idle.
 - [x] Run database migrations as a deploy step (the AWS image runs `migrate` before starting).
 - [ ] Set `APPLE_APP_APPLE_ID` (the app's numeric id from App Store Connect, once the app record exists) — the server refuses App Store (Production) data without it.

@@ -329,6 +329,7 @@ Resources:
             - {Name: APPLE_SIWA_KEY_ID, Value: !Ref AppleSiwaKeyId}
             - {Name: APPLE_ALLOWED_ENVIRONMENTS, Value: "Production,Sandbox"}
             - {Name: GUNICORN_WORKERS, Value: "3"}
+            - {Name: DJANGO_CACHE, Value: database}
           Secrets:
             - {Name: DJANGO_SECRET_KEY, ValueFrom: !Ref DjangoSecretKey}
             - {Name: POSTGRES_PASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
@@ -360,6 +361,126 @@ Resources:
           Subnets: [!Ref SubnetA, !Ref SubnetB]
           SecurityGroups: [!Ref ServerSecurityGroup]
       LoadBalancers: [{ContainerName: server, ContainerPort: 8000, TargetGroupArn: !Ref TargetGroup}]
+
+  # ---------------------------------------------------------------- Problem alerts
+  # Emails AlertEmail when something's wrong and again when it's fixed. AWS first sends a
+  # "Subscription Confirmation" email that has to be confirmed once.
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: Beemoo server alerts
+      Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]
+
+  ServerDownAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasImage
+    Properties:
+      AlarmName: beemoo-server-down
+      AlarmDescription: No healthy server behind api.beemoo.com for 2 minutes (the app can't reach Beemoo).
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+        - {Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName}
+        - {Name: TargetGroup, Value: !GetAtt TargetGroup.TargetGroupFullName}
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  ServerErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasImage
+    Properties:
+      AlarmName: beemoo-server-errors
+      AlarmDescription: The server answered with errors (HTTP 5xx) 10 or more times in 5 minutes. See /beemoo/server logs.
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - {Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName}
+        - {Name: TargetGroup, Value: !GetAtt TargetGroup.TargetGroupFullName}
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  ServerSlowAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasImage
+    Properties:
+      AlarmName: beemoo-server-slow
+      AlarmDescription: 1 in 10 requests took over 2 seconds, for 15 minutes.
+      Namespace: AWS/ApplicationELB
+      MetricName: TargetResponseTime
+      Dimensions:
+        - {Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName}
+        - {Name: TargetGroup, Value: !GetAtt TargetGroup.TargetGroupFullName}
+      ExtendedStatistic: p90
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 2
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  DatabaseBusyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: beemoo-database-busy
+      AlarmDescription: Database CPU above 80% for 15 minutes (time for a bigger database).
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{Name: DBInstanceIdentifier, Value: !Ref Database}]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  DatabaseStorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: beemoo-database-storage-low
+      AlarmDescription: Less than 2 GB of database storage left (it grows by itself up to 100 GB).
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{Name: DBInstanceIdentifier, Value: !Ref Database}]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2000000000
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
+
+  DatabaseMemoryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: beemoo-database-memory-low
+      AlarmDescription: Database has less than 64 MB of free memory for 15 minutes.
+      Namespace: AWS/RDS
+      MetricName: FreeableMemory
+      Dimensions: [{Name: DBInstanceIdentifier, Value: !Ref Database}]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 64000000
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopic]
+      OKActions: [!Ref AlertsTopic]
 
   # ---------------------------------------------------------------- Cost alert
   MonthlyBudget:
