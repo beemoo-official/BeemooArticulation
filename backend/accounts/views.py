@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+import logging
+
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.db import IntegrityError, transaction
@@ -15,6 +17,7 @@ from .models import AppleAccount, AppleSubscription, AuthToken, EmailSignInCode,
 from .serializers import (
     AppleAccountSerializer,
     AppleSignInSerializer,
+    DeleteAccountSerializer,
     GoogleSignInSerializer,
     AppleTransactionSerializer,
     EmailCodeStartSerializer,
@@ -27,9 +30,14 @@ from .serializers import (
     premium_payload,
 )
 from .services import create_parent, find_parent
+from . import apple_siwa
+from .linking import is_hidden
 from .social import SocialNotConfigured, SocialTokenError, verify_apple_identity_token, verify_google_id_token
 
 User = get_user_model()
+
+
+logger = logging.getLogger(__name__)
 
 
 class SignUpView(APIView):
@@ -384,7 +392,14 @@ class AppleSignInView(APIView):
             if settings.DEBUG:
                 body["reason"] = str(e)
             return Response(body, status=status.HTTP_400_BAD_REQUEST)
-        return finish_identity_sign_in(SignInIdentity.Provider.APPLE, who, d)
+        response = finish_identity_sign_in(SignInIdentity.Provider.APPLE, who, d)
+        if response.status_code in (200, 201) and d["authorizationCode"]:
+            # Kept so it can be revoked if the parent deletes their account. Never blocks sign-in.
+            refresh = apple_siwa.exchange_code(d["authorizationCode"])
+            if refresh:
+                SignInIdentity.objects.filter(provider=SignInIdentity.Provider.APPLE,
+                                              subject=who.subject).update(apple_refresh_token=refresh)
+        return response
 
 
 class GoogleSignInView(APIView):
@@ -455,3 +470,33 @@ def finish_identity_sign_in(provider, who, d):
     _, key = AuthToken.issue(user, d["deviceName"])
     return Response({"token": key, "account": account_payload(user), "created": created},
                     status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class DeleteAccountView(APIView):
+    """POST /api/v1/auth/delete-account/ {"confirm": true} — "Delete my account" (Apple 5.1.1(v)).
+
+    Deletes the signed-in parent's account and everything saved under it: every child with their
+    progress and practice attempts, the parent profile and email preferences, sign-ins on every
+    device, linked Apple/Google sign-ins (revoking Sign in with Apple with Apple first), the link to
+    their Apple ID and our record of their subscription. The subscription itself is Apple's and
+    keeps running until the parent cancels it with Apple.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        DeleteAccountSerializer(data=request.data).is_valid(raise_exception=True)
+        user = request.user
+        if is_hidden(user):
+            return Response({"detail": "There's no Beemoo account to delete. Use \"Delete my child's data\".",
+                             "code": "not_an_account"}, status=status.HTTP_400_BAD_REQUEST)
+        for identity in user.sign_in_identities.filter(provider=SignInIdentity.Provider.APPLE):
+            if identity.apple_refresh_token and not apple_siwa.revoke(identity.apple_refresh_token):
+                # Still delete: the parent asked for it. Apple drops the link on its side when
+                # the token can no longer be used; logged so it can be retried by hand.
+                logger.warning("Couldn't revoke Sign in with Apple for user %s", user.pk)
+        with transaction.atomic():
+            if user.email:
+                EmailSignInCode.objects.filter(email__iexact=user.email).delete()
+            user.delete()  # children, progress, attempts, tokens, profile, identities, Apple links
+        return Response(status=status.HTTP_204_NO_CONTENT)

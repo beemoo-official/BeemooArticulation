@@ -55,6 +55,16 @@ final class SProgressStore {
         }
     }
 
+    /// "Delete my child's data": back to a fresh start (level 1, no scores), on this device too.
+    func clearAll() {
+        highestUnlockedLevel = 1
+        levelAccuracy = [:]
+        levelTrialCounts = [:]
+        defaults.removeObject(forKey: Keys.highestLevel)
+        defaults.removeObject(forKey: Keys.levelAccuracy)
+        defaults.removeObject(forKey: Keys.levelTrialCounts)
+    }
+
     /// Record a completed level's results and potentially unlock the next level.
     func recordLevelCompletion(
         level: Int,

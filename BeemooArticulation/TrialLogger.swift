@@ -57,6 +57,12 @@ final class TrialLogger: TrialLogging {
         _records
     }
 
+    /// "Delete my child's data": forgets every saved attempt and deletes the file.
+    func clearAll() {
+        _records = []
+        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+    }
+
     // MARK: Storage
 
     nonisolated static var defaultFileURL: URL? {

@@ -17,8 +17,6 @@ Owner: **Anthony** = needs your decision, account or action · **Claude** = buil
 - [ ] Sign-in email sending address (currently placeholder `hello@beemoo.com`) and a SendGrid account.
 - [ ] Real Terms & Conditions and Privacy Policy URLs on beemoo.com (offer screen currently links to placeholders `beemoo.com/terms` and `beemoo.com/privacy`).
 - [ ] Google sign-in is in "Testing" (only listed test users can sign in; support@beemoo.com is one). Before launch: finish Branding (logo, home page, privacy policy, terms links, authorized domain beemoo.com) and click "Publish app" in Google Auth Platform → Audience (project `beemoo-517817`, under support@beemoo.com).
-- [ ] Create the app record in App Store Connect (App Store name, primary language, SKU). Needed before real Sandbox purchase tests, real prices, TestFlight, and the server's `APPLE_APP_APPLE_ID`; not needed for Sign in with Apple.
-- [ ] Sign in with Apple key (.p8) from the developer account: Apple requires revoking a parent's Apple sign-in when they delete their account.
 - [ ] Once SendGrid is set up: register the sending domain/address with Apple (Sign in with Apple → email communication), so emails reach "Hide My Email" addresses.
 - [ ] Launch countries (affects marketing-email rules and legal review).
 - [ ] Offer screen wording: the five benefit lines, the badge ("Speech practice / Ages 3–9 / made fun"), the Basic Access line, and the copyright holder name ("© 2026 Beemoo" is a placeholder).
@@ -39,12 +37,14 @@ Order agreed Dec 14, 2026:
 - [ ] Test the new-phone restore for real: delete and reinstall the app (and on a second device) with an Apple Sandbox test account. The simulator test kept the sign-in token, so it didn't prove a fresh Apple-account sign-in after reinstall.
 - [ ] Server: only allow the Apple-account sign-in for families with a subscription (the app checks today; the server doesn't) — once purchases exist.
 - [ ] Before release: the "Treat as subscribed" switch and the Testing section are debug-only (compiled out of App Store builds) — confirm in the release build.
-- [ ] Grown-ups question is now "Enter the year you were born" (18–122, Beemoo's own number pad, never saved): build, run the tests and check on the 17e, Pro Max and iPad (written Dec 15, not yet built).
+- [ ] Grown-ups question is now "Enter the year you were born" (18–122, Beemoo's own number pad, never saved): built, 2 tests pass, checked on the iPhone 17e (all four digits show before opening). Still to check on the Pro Max and iPad.
 - [ ] Sign-in screens: the country for the marketing-email rule comes from the phone's region; switch to the App Store storefront country (StoreKit gives a 3-letter code).
-- [ ] iPad: the sign-in screen sits in the top third with empty space below, and is phone-sized (from the Dec 15 iPad check). Waiting on Anthony.
 - [ ] Server: App Store Server Notifications (version 2) endpoint, so renewals, cancellations and refunds are recorded even when the app isn't opened. Needs the App Store Connect app record.
 - [ ] Linking rules: account ↔ subscription both ways (purchases by a signed-in Beemoo account should carry its id as Apple's `appAccountToken`), merge children (further-along progress wins), one subscription per account.
-- [ ] "Delete my child's data" in the grown-ups area, working with or without an account (Apple requires in-app deletion).
+- [ ] Anthony: back up `AuthKey_DWQ9F4DQ9K.p8` somewhere safe (e.g. password manager) and then delete the copy in Downloads. Apple can't re-download it. The server's copy is in `backend/secrets/` (ignored by git and Docker).
+- [ ] Try Sign in with Apple + "Delete my account" end to end on the iPhone (needs `docker compose up -d` first). Sign-ins from before Dec 15 have no refresh token; sign in with Apple again once.
+- [ ] AWS: give the server the Sign in with Apple key through a secret store, not a file in the image.
+- [ ] Before AWS: store Sign in with Apple refresh tokens encrypted (they're plain text in the database for now).
 - [ ] Locked-content pop-up (after "what stays free" is decided).
 - [ ] Full QA pass with screenshots of every screen.
 - [ ] Check the end-of-setup offer screen on the iPhone 17 Pro Max and iPad Pro 13 (only checked on the iPhone 17e).
@@ -79,6 +79,12 @@ Order agreed Dec 14, 2026:
 - [ ] Nothing from this work is committed to git yet.
 
 ## Done
+- [x] App Store Connect app record created (Dec 15): "Beemoo: Kids Speech Therapy" (name can change before release), English (U.S.), bundle `beemoo.BeemooArticulation`, SKU `beemoo-ios`, App Store ID 6847874124 (set as `APPLE_APP_APPLE_ID` in `compose.yaml`).
+- [x] Sign in with Apple key "Beemoo Sign in with Apple" registered (key ID DWQ9F4DQ9K, primary App ID beemoo.BeemooArticulation), downloaded and copied to `backend/secrets/` (ignored by git and Docker); key ID and path set in `compose.yaml`. Apple accepted the key in a test call (Dec 15).
+- [x] "Delete my account" (Grown-ups → Account, signed in): subscribers first see "Your subscription won't stop" (billed by Apple) with Manage subscription (Apple's own page in the app) / Continue deleting; then "Delete your Beemoo account?" (can't be undone). Server `auth/delete-account/` deletes the account and everything under it (children, progress, attempts, profile, sign-ins on all devices, Apple/Google links, Apple-ID link, subscription record, emailed codes) and revokes Sign in with Apple with Apple first (once the key is set). Phone signs out and returns to setup; nothing deleted if the server can't be reached. A subscriber who comes back starts fresh and their subscription relinks. Migration 0006. Server 10 tests (118 total, local Postgres; Docker in the workspace wouldn't start); app 2 tests (30 pass). Not yet tried on screen (needs a signed-in account) (Dec 15).
+- [x] iPad sign-in screen centred (content in the middle of the screen, bigger Beemoo and title); chosen by Anthony from before/after screenshots (Dec 15). Phones unchanged.
+- [x] "Delete my child's data" (Grown-ups → Settings → Child): deletes only this phone's child (a therapist with several children can remove just one), on the server first, then the phone; nothing deleted if the server can't be reached. After a delete the phone doesn't bring another saved child back at launch (setup starts fresh); a deliberate sign-in still can. Server 6 tests (108 total); app 5 tests (all pass). Simulator: delete → setup, relaunch stays on setup (Dec 15).
+- [x] Grown-ups area layered over the home screen so the app turns once each way (fixed the shimmy in Anthony's Dec 15 recording); the gate's fourth digit shows before the check. Tested by Anthony on his iPhone (Dec 15).
 - [x] Grown-ups area upright on iPhone (after the grown-ups question; back to sideways on Done); sign-in screen always upright; Settings "Wrong-answer response" is now a list (the three choices didn't fit side by side upright). Checked on the iPhone 17e simulator: list, Progress, Tips, Settings, Switch Child, Account, Create account (Dec 15).
 - [x] Sign in with Apple turned off by the parent (Settings → Apple Account → Sign in with Apple): the app remembers Apple's id for the person, asks Apple at launch (and on Apple's notice while running), and signs out on the phone if revoked; offline = no change. 2 app tests (28 total, iPhone 17 Pro Max simulator). Sign-in screens checked on iPhone 17 Pro Max and iPad (A16) simulators (Dec 15).
 - [x] Continue with Google in the app: GoogleSignIn package 10.1.0; "Continue with Google" button styled like the email button, using Google's official "G" from the package (falls back to Google's own button if the image isn't found); Google sign-in result goes to the server with a one-time nonce; cancelling shows no error. 2 app tests (26 total). Simulator: Google's page shows "Sign in to continue to Beemoo". Full Google sign-in worked on Anthony's iPhone with anthonyjrubin@gmail.com (Dec 15).

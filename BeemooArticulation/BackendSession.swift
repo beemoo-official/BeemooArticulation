@@ -132,10 +132,14 @@ final class BackendSession {
 
     /// Sends Apple's identity token and the nonce the app made; signs in (or creates) the account.
     func signInWithApple(baseURL: URL, identityToken: String, nonce: String,
-                         country: String, marketingOptOut: Bool, appleUserID: String? = nil) async -> CodeResult {
+                         country: String, marketingOptOut: Bool, appleUserID: String? = nil,
+                         authorizationCode: String? = nil) async -> CodeResult {
+        // authorizationCode: Apple's one-time code; the server swaps it for a token it can revoke
+        // if the parent deletes their account (Apple requires that).
         let (status, json) = await post(baseURL, "api/v1/auth/apple/", [
             "identityToken": identityToken, "nonce": nonce, "country": country,
             "marketingOptOut": marketingOptOut, "deviceName": UIDevice.current.name,
+            "authorizationCode": authorizationCode ?? "",
         ])
         switch status {
         case 200, 201:
@@ -176,6 +180,45 @@ final class BackendSession {
         case 0: return .failed("Couldn't reach the server. Check the connection.")
         default: return .failed("Something went wrong (\(status)). Try again.")
         }
+    }
+
+    // MARK: Delete my account
+
+    enum DeleteAccountResult: Equatable {
+        case deleted
+        case failed(String)
+    }
+
+    /// Deletes the signed-in parent's Beemoo account and everything under it on the server, then
+    /// forgets the sign-in on this device.
+    func deleteAccount(baseURL: URL) async -> DeleteAccountResult {
+        guard hasAccount else { return .failed("Not signed in to an account.") }
+        var request = authorizedRequest(baseURL.appendingPathComponent("api/v1/auth/delete-account/"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["confirm": true])
+        guard let (_, response) = try? await urlSession.data(for: request) else {
+            return .failed("Couldn't reach Beemoo's server, so nothing was deleted. Check the connection and try again.")
+        }
+        guard (response as? HTTPURLResponse)?.statusCode == 204 else {
+            return .failed("Something went wrong, so nothing was deleted. Try again.")
+        }
+        forget()
+        return .deleted
+    }
+
+    // MARK: Delete my child's data
+
+    /// Deletes the child (and their progress and every practice attempt) on the server.
+    /// true = gone (or the server never had it). Needs a sign-in.
+    func deleteChild(baseURL: URL, clientId: UUID) async -> Bool {
+        guard isSignedIn else { return false }
+        var request = authorizedRequest(baseURL.appendingPathComponent("api/v1/children/delete/"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["clientId": clientId.uuidString])
+        guard let (_, response) = try? await urlSession.data(for: request) else { return false }
+        return (response as? HTTPURLResponse)?.statusCode == 204
     }
 
     // MARK: Linking the Apple account to the Beemoo account

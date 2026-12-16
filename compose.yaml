@@ -42,6 +42,13 @@ services:
       POSTGRES_PASSWORD: beemoo-local-only
       # Google sign-in: the iOS client id from Google Cloud (project beemoo-517817). Not a secret.
       GOOGLE_CLIENT_IDS: 746958148000-0i5krgvj66t822731kh3p10q0ki4lbl1.apps.googleusercontent.com
+      # The app's App Store ID (App Store Connect → "Beemoo: Kids Speech Therapy"). Not a secret.
+      APPLE_APP_APPLE_ID: "6847874124"
+      # Sign in with Apple key "Beemoo Sign in with Apple" (team HN3CBVDN9U). The key ID isn't secret;
+      # the .p8 file is, and stays in backend/secrets/ (ignored by git). Inside the container the
+      # backend folder is /app.
+      APPLE_SIWA_KEY_ID: DWQ9F4DQ9K
+      APPLE_SIWA_PRIVATE_KEY_PATH: /app/secrets/AuthKey_DWQ9F4DQ9K.p8
     depends_on:
       db:
         condition: service_healthy

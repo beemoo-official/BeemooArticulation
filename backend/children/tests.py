@@ -175,3 +175,54 @@ class ImportTests(ChildTestCase):
         self.c.patch(f"/api/v1/children/{child_id}/", {"name": "Mia"}, format="json")
         r = self.c.post("/api/v1/children/import/", import_body(cid, name="Leo"), format="json")
         self.assertEqual(r.data["child"]["name"], "Mia")
+
+
+class DeleteChildDataTests(ChildTestCase):
+    """"Delete my child's data": the child, their progress and every practice attempt go."""
+
+    def setUp(self):
+        super().setUp()
+        self.leo = uuid.uuid4()
+        self.c.post("/api/v1/children/import/", import_body(self.leo, trials=[trial(1), trial(2)]), format="json")
+
+    def delete(self, client, client_id):
+        return client.post("/api/v1/children/delete/", {"clientId": str(client_id)}, format="json")
+
+    def test_deletes_the_child_progress_and_attempts(self):
+        self.assertEqual(Trial.objects.count(), 2)
+        r = self.delete(self.c, self.leo)
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(Child.objects.exists())
+        self.assertFalse(SoundProgress.objects.exists())
+        self.assertFalse(Trial.objects.exists())
+        self.assertEqual(self.c.get("/api/v1/children/").data, [])
+
+    def test_other_children_of_the_parent_stay(self):
+        mia = uuid.uuid4()
+        self.c.post("/api/v1/children/import/", import_body(mia, name="Mia", trials=[trial(3)]), format="json")
+        self.delete(self.c, self.leo)
+        self.assertEqual(list(Child.objects.values_list("name", flat=True)), ["Mia"])
+        self.assertEqual(Trial.objects.count(), 1)
+
+    def test_cannot_delete_someone_elses_child(self):
+        r = self.delete(self.c2, self.leo)
+        self.assertEqual(r.status_code, 204)  # same answer, reveals nothing
+        self.assertEqual(Child.objects.count(), 1)
+        self.assertEqual(Trial.objects.count(), 2)
+
+    def test_twice_or_never_uploaded_is_fine(self):
+        self.assertEqual(self.delete(self.c, self.leo).status_code, 204)
+        self.assertEqual(self.delete(self.c, self.leo).status_code, 204)
+        self.assertEqual(self.delete(self.c, uuid.uuid4()).status_code, 204)
+
+    def test_needs_sign_in_and_a_valid_id(self):
+        self.assertEqual(self.delete(self.anon, self.leo).status_code, 401)
+        r = self.c.post("/api/v1/children/delete/", {"clientId": "not-a-uuid"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(Child.objects.count(), 1)
+
+    def test_delete_by_server_id(self):
+        child = Child.objects.get()
+        self.assertEqual(self.c2.delete(f"/api/v1/children/{child.pk}/").status_code, 404)
+        self.assertEqual(self.c.delete(f"/api/v1/children/{child.pk}/").status_code, 204)
+        self.assertFalse(Trial.objects.exists())

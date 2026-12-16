@@ -205,6 +205,9 @@ class SignInIdentity(models.Model):
     subject = models.CharField(max_length=255)
     email = models.EmailField(max_length=254, blank=True)
     is_private_email = models.BooleanField(default=False)
+    # Sign in with Apple only: Apple's refresh token, kept so it can be revoked when the parent
+    # deletes their account (Apple requires it). Empty if the server key isn't set up.
+    apple_refresh_token = models.TextField(blank=True, default="")
     created = models.DateTimeField(auto_now_add=True)
     last_used = models.DateTimeField(auto_now=True)
 

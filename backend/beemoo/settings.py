@@ -185,6 +185,15 @@ APPLE_ALLOWED_ENVIRONMENTS = [e.strip() for e in os.environ.get(
 # Empty = "Continue with Google" is refused with 503 "not set up".
 GOOGLE_CLIENT_IDS = [c.strip() for c in os.environ.get('GOOGLE_CLIENT_IDS', '').split(',') if c.strip()]
 
+# Sign in with Apple server key (Certificates, Identifiers & Profiles → Keys): used to turn the app's
+# one-time code into a refresh token at sign-in, and to revoke it when the parent deletes their
+# account (Apple requires this). The .p8 file is a secret: it lives in backend/secrets/ (ignored by
+# git) or wherever APPLE_SIWA_PRIVATE_KEY_PATH points. Without it, sign-in still works; there's
+# just nothing to revoke.
+APPLE_TEAM_ID = os.environ.get('APPLE_TEAM_ID', 'HN3CBVDN9U')
+APPLE_SIWA_KEY_ID = os.environ.get('APPLE_SIWA_KEY_ID', '')
+APPLE_SIWA_PRIVATE_KEY_PATH = os.environ.get('APPLE_SIWA_PRIVATE_KEY_PATH', '')
+
 APPLE_ONLINE_CHECKS = os.environ.get('APPLE_ONLINE_CHECKS', '0' if DEBUG else '1') == '1'
 
 MEDIA_URL = '/media/'

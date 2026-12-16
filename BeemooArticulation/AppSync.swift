@@ -32,9 +32,10 @@ final class AppSync {
     /// purchase step). Never in an App Store build.
     static let treatAsSubscribedKey = "beemoo.debug.treatAsSubscribed"
 
-    init(session: BackendSession = BackendSession()) {
+    /// `service` is for tests (a stand-in server and test-only settings); the app uses the default.
+    init(session: BackendSession = BackendSession(), service: SyncService? = nil) {
         self.session = session
-        self.service = SyncService(session: session)
+        self.service = service ?? SyncService(session: session)
         if session.isSignedIn { status = "Signed in (\(session.accountType ?? "account"))" }
     }
 
@@ -52,6 +53,57 @@ final class AppSync {
                 Task { @MainActor in await AppSync.current?.checkAppleSignIn() }
             }
         }
+    }
+
+    enum DeleteResult: Equatable {
+        case deleted
+        case failed(String)
+    }
+
+    /// "Delete my child's data": the child's profile, levels and every practice attempt, from
+    /// Beemoo's server first and then this device. If the server can't be reached, nothing is
+    /// deleted anywhere (so the parent isn't left thinking it's gone when the server still has it).
+    /// The account, sign-in and subscription aren't touched; setup starts again afterwards.
+    func deleteChildData() async -> DeleteResult {
+        guard let api = apiClient, let profiles, let progress, let attempts else { return .failed("Not ready. Try again.") }
+        // Let an upload that's already running finish first (it could otherwise land after the
+        // delete and put the data back), then block uploads until this is done.
+        for _ in 0..<150 where uploading { try? await Task.sleep(for: .milliseconds(200)) }
+        guard !uploading else { return .failed("Beemoo is still saving. Try again in a moment.") }
+        uploading = true
+        defer { uploading = false }
+        // A subscription family not signed in yet (offline at launch): sign in so the server copy goes too.
+        if !session.isSignedIn, await Self.hasSubscription() {
+            _ = await session.signInWithAppleAccount(baseURL: api.baseURL)
+        }
+        if session.isSignedIn, let child = profiles.profile {
+            guard await session.deleteChild(baseURL: api.baseURL, clientId: child.id) else {
+                return .failed("Couldn't reach Beemoo's server, so nothing was deleted. Check the connection and try again.")
+            }
+        }
+        attempts.clearAll()
+        progress.clearAll()
+        service.resetUploadedCount()
+        profiles.removeDeletedChild()
+        status = "Child's data deleted"
+        return .deleted
+    }
+
+    /// "Delete my account": the parent's account and everything under it on the server, then
+    /// this device (signed out, back to setup). Nothing is deleted if the server can't be reached.
+    func deleteAccount() async -> DeleteResult {
+        guard let api = apiClient, let profiles, let progress, let attempts else { return .failed("Not ready. Try again.") }
+        for _ in 0..<150 where uploading { try? await Task.sleep(for: .milliseconds(200)) }
+        guard !uploading else { return .failed("Beemoo is still saving. Try again in a moment.") }
+        uploading = true
+        defer { uploading = false }
+        if case .failed(let why) = await session.deleteAccount(baseURL: api.baseURL) { return .failed(why) }
+        attempts.clearAll()
+        progress.clearAll()
+        service.resetUploadedCount()
+        profiles.removeDeletedChild()
+        status = "Account deleted"
+        return .deleted
     }
 
     /// Signed in with Sign in with Apple: ask Apple whether the person still allows Beemoo. If
@@ -93,7 +145,9 @@ final class AppSync {
         guard session.isSignedIn else { return false }
 
         var restored = false
-        if !profiles.hasProfile, let child = await service.savedChildren(baseURL: api.baseURL)?.first {
+// Not right after "Delete my child's data" on this phone: that empty phone isn't a new phone.
+        if !profiles.hasProfile, !profiles.childDeletedHere,
+           let child = await service.savedChildren(baseURL: api.baseURL)?.first {
             SyncService.restore(child, into: profiles, progress: progress)
             status = "Put back \(child.name.isEmpty ? "the child" : child.name) from the server"
             restored = true

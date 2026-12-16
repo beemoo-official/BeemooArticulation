@@ -23,7 +23,9 @@ def trial(n):
 
 @override_settings(APPLE_ROOT_CERTIFICATES=[FAKE.root_der], APPLE_BUNDLE_ID=BUNDLE, APPLE_ONLINE_CHECKS=False,
                    APPLE_ALLOWED_ENVIRONMENTS=["Production", "Sandbox"], APPLE_APP_APPLE_ID=None)
-class LinkTests(TestCase):
+class LinkHelpers(TestCase):
+    """Setup shared with other test files: a subscription family, a real account, linking."""
+
     def setUp(self):
         cache.clear()
         apple_account.apple_root_certificates.cache_clear()
@@ -58,6 +60,9 @@ class LinkTests(TestCase):
     def link(self, c, app_id="7001"):
         return c.post("/api/v1/auth/apple-account/link/", {"appTransaction": FAKE.sign(app_id)}, format="json")
 
+
+
+class LinkTests(LinkHelpers):
     def test_apple_data_moves_into_the_account(self):
         old_token = self.apple_family()
         mom, c = self.real_account()

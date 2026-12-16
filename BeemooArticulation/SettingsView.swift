@@ -5,10 +5,13 @@ struct SettingsView: View {
     @Environment(APIClient.self) private var apiClient
     @Environment(RunnerSettings.self) private var settings
     @Environment(ProfileStore.self) private var profileStore
-    #if DEBUG
     @Environment(AppSync.self) private var appSync
+    #if DEBUG
     @AppStorage(AppSync.treatAsSubscribedKey) private var treatAsSubscribed = false
     #endif
+    @State private var confirmDelete = false
+    @State private var deleting = false
+    @State private var deleteError: String?
 
     var body: some View {
         ScrollView {
@@ -50,9 +53,57 @@ struct SettingsView: View {
 
     // MARK: - Child
 
+    /// The child's name for the delete wording ("Leo's"), or "your child's".
+    private var childPossessive: String {
+        if let name = profileStore.profile?.name, !name.isEmpty { return "\(name)'s" }
+        return "your child's"
+    }
+
     private var childSection: some View {
         settingsGroup("Child") {
             settingsRow("Name", value: apiClient.childName)
+
+            Divider()
+                .padding(.vertical, 10)
+
+            // Apple requires a way to delete data from inside the app.
+            Button {
+                confirmDelete = true
+            } label: {
+                HStack {
+                    Text(deleting ? "Deleting…" : "Delete my child's data")
+                        .font(.nunito(12, weight: .bold))
+                        .foregroundStyle(Color(hex: "C62828"))
+                    Spacer()
+                    if deleting { ProgressView().controlSize(.small) }
+                }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(deleting)
+        }
+        .alert("Delete \(childPossessive) data?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { deleteChildData() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This deletes \(childPossessive) profile, levels and practice history from this iPhone and from Beemoo's server. It can't be undone.\n\nYour account and subscription stay as they are. Setup starts again afterwards.")
+        }
+        .alert("Nothing was deleted", isPresented: Binding(get: { deleteError != nil },
+                                                          set: { if !$0 { deleteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteError ?? "")
+        }
+    }
+
+    private func deleteChildData() {
+        deleting = true
+        Task {
+            let result = await appSync.deleteChildData()
+            deleting = false
+            // On success the profile is gone and the app returns to setup by itself.
+            if case .failed(let why) = result { deleteError = why }
         }
     }
 

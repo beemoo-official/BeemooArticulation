@@ -18,6 +18,13 @@ final class ProfileStore {
 
     var hasProfile: Bool { profile != nil }
 
+    /// "Delete my child's data" was used on this device, and no new child has been set up since.
+    /// While true, the app doesn't bring a saved child back from the account at launch (it would
+    /// otherwise treat the empty phone as a new phone). Cleared when a new profile is saved.
+    private(set) var childDeletedHere: Bool {
+        didSet { defaults.set(childDeletedHere, forKey: Keys.childDeletedHere) }
+    }
+
     /// The name the app shows and says: the child's name, or the friendly default.
     var displayName: String { profile?.name ?? Self.defaultName }
 
@@ -26,6 +33,7 @@ final class ProfileStore {
     private enum Keys {
         static let profile = "beemoo.childProfile"
         static let firstSessionDone = "beemoo.firstSessionDone"
+        static let childDeletedHere = "beemoo.childDeletedHere"
     }
 
     /// True when a profile is saved on this device. Read at launch, before the store exists,
@@ -43,6 +51,7 @@ final class ProfileStore {
             self.profile = nil
         }
         self.firstSessionDone = defaults.bool(forKey: Keys.firstSessionDone)
+        self.childDeletedHere = defaults.bool(forKey: Keys.childDeletedHere)
     }
 
     /// Saves the profile, cleaning the name on the way in.
@@ -50,6 +59,13 @@ final class ProfileStore {
         var p = newProfile
         p.name = p.name.flatMap { ChildProfile.cleanName($0) }
         profile = p
+        childDeletedHere = false
+    }
+
+    /// After "Delete my child's data": no profile, and remember that it was deleted on purpose.
+    func removeDeletedChild() {
+        reset()
+        childDeletedHere = true
     }
 
     /// Removes the profile so onboarding runs again (used by the debug "Restart onboarding" row).

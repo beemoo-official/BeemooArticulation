@@ -64,6 +64,8 @@ class EmailCodeStartSerializer(serializers.Serializer):
 class AppleSignInSerializer(serializers.Serializer):
     identityToken = serializers.CharField(max_length=8000)
     nonce = serializers.CharField(min_length=16, max_length=128)
+    # Apple's one-time code (Sign in with Apple only): swapped for a refresh token we can revoke later.
+    authorizationCode = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
     country = serializers.CharField(max_length=2, required=False, allow_blank=True, default="")
     marketingOptOut = serializers.BooleanField(required=False, default=False)
     deviceName = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
@@ -74,6 +76,7 @@ class AppleSignInSerializer(serializers.Serializer):
 
 class GoogleSignInSerializer(AppleSignInSerializer):
     identityToken = None
+    authorizationCode = None
     idToken = serializers.CharField(max_length=8000)
 
 
@@ -146,3 +149,12 @@ def account_payload(user):
         "dateJoined": user.date_joined,
         "premium": premium_payload(user),
     }
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    confirm = serializers.BooleanField()
+
+    def validate_confirm(self, value):
+        if value is not True:
+            raise serializers.ValidationError("Send confirm: true to delete the account.")
+        return value

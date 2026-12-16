@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Grown-ups → Account. Signed in: the email and "Sign out". Not signed in: "Log in" and
@@ -6,6 +7,13 @@ struct AccountView: View {
     @Environment(AppSync.self) private var appSync
     @State private var accountMode: AccountFlowView.Mode?
     @State private var signingOut = false
+    // "Delete my account" (Apple requires it): a subscription step first for subscribers, then a
+    // final "can't be undone" confirmation.
+    @State private var showSubscriptionStep = false
+    @State private var showDeleteConfirm = false
+    @State private var showManageSubscription = false
+    @State private var deleting = false
+    @State private var deleteError: String?
 
     var body: some View {
         ScrollView {
@@ -41,6 +49,18 @@ struct AccountView: View {
                     Text("Signing out keeps everything on this iPhone; it just stops saving to the account.")
                         .font(.nunito(12))
                         .foregroundStyle(Color.bmNavy50)
+
+                    Button { startDelete() } label: {
+                        HStack(spacing: 8) {
+                            Text(deleting ? "Deleting account…" : "Delete my account")
+                            if deleting { ProgressView().controlSize(.small) }
+                        }
+                        .font(.nunito(14, weight: .bold))
+                        .foregroundStyle(Color(hex: "C62828"))
+                        .frame(maxWidth: .infinity, minHeight: BM.hitTarget)
+                    }
+                    .disabled(deleting || signingOut)
+                    .padding(.top, 24)
                 } else {
                     card {
                         VStack(alignment: .leading, spacing: 4) {
@@ -76,6 +96,48 @@ struct AccountView: View {
         .navigationTitle("Account")
         .fullScreenCover(item: $accountMode) { mode in
             AccountFlowView(mode: mode) { _ in accountMode = nil }
+        }
+        .alert("Your subscription won't stop", isPresented: $showSubscriptionStep) {
+            Button("Manage subscription") { showManageSubscription = true }
+            Button("Continue deleting") { showDeleteConfirm = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your Beemoo subscription is billed by Apple and won't stop when you delete your account. Cancel it first so you're not charged again.")
+        }
+        .alert("Delete your Beemoo account?", isPresented: $showDeleteConfirm) {
+            Button("Delete", role: .destructive) { deleteAccount() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes your account and every child's profile, levels and practice history, from this iPhone and from Beemoo's server. It can't be undone.")
+        }
+        .alert("Nothing was deleted", isPresented: Binding(get: { deleteError != nil },
+                                                          set: { if !$0 { deleteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteError ?? "")
+        }
+        // Apple's own subscription page, inside the app (Apple's guidance for account deletion).
+        .manageSubscriptionsSheet(isPresented: $showManageSubscription)
+    }
+
+    /// Subscribers first hear that Apple keeps billing until they cancel; everyone gets the final step.
+    private func startDelete() {
+        Task {
+            if await AppSync.hasSubscription() {
+                showSubscriptionStep = true
+            } else {
+                showDeleteConfirm = true
+            }
+        }
+    }
+
+    private func deleteAccount() {
+        deleting = true
+        Task {
+            let result = await appSync.deleteAccount()
+            deleting = false
+            // On success the app is signed out and back at setup by itself.
+            if case .failed(let why) = result { deleteError = why }
         }
     }
 

@@ -4,3 +4,7 @@
 **/*.pyc
 db.sqlite3.bak*
 media
+
+# Secrets (Sign in with Apple key): never baked into an image; mounted or injected at run time
+secrets/
+*.p8

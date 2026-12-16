@@ -53,11 +53,12 @@ struct AccountFlowView: View {
             Color.bmCream.ignoresSafeArea()
                 .onTapGesture { fieldFocused = false }
 
+            GeometryReader { geo in
             ScrollView {
                 VStack(spacing: 18) {
                     Image("beemoo_fly")
                         .resizable().scaledToFit()
-                        .frame(height: 110)
+                        .frame(height: isPad ? 150 : 110)
                         .accessibilityHidden(true)
                     switch step {
                     case .choose: chooseStep
@@ -71,8 +72,11 @@ struct AccountFlowView: View {
                 // 375 wide inside the padding: Apple's sign-in button can't be wider than that.
                 .frame(maxWidth: 375 + 56)
                 .frame(maxWidth: .infinity)
+                // On iPad there's room to spare: centre the content on the screen, not at the top.
+                .frame(minHeight: isPad ? geo.size.height : 0, alignment: .center)
             }
             .scrollDismissesKeyboard(.interactively)
+            }
 
             topButton
                 .padding(.leading, 16)
@@ -88,6 +92,8 @@ struct AccountFlowView: View {
         // A parents' screen: always upright on iPhone, wherever it's opened from.
         .onAppear { OrientationHelper.lockParentPortrait() }
     }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     // MARK: - Steps
 
@@ -278,7 +284,8 @@ struct AccountFlowView: View {
             Task {
                 let result = await appSync.session.signInWithApple(
                     baseURL: apiClient.baseURL, identityToken: identityToken, nonce: appleNonce,
-                    country: country, marketingOptOut: !inUS && optOut, appleUserID: credential.user)
+                    country: country, marketingOptOut: !inUS && optOut, appleUserID: credential.user,
+                    authorizationCode: credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) })
                 switch result {
                 case .signedIn:
                     await appSync.afterAccountSignIn()
@@ -304,35 +311,42 @@ struct AccountFlowView: View {
         let hashed = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
         GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: nil, additionalScopes: nil,
                                         nonce: hashed) { result, failure in
-            if let failure {
-                // Closing Google's sheet isn't an error.
-                if (failure as NSError).code != GIDSignInError.canceled.rawValue {
-                    error = "Google sign-in didn't work. Try again, or use email."
-                }
-                return
+            // Google answers on the main thread; say so, since this touches the screen's state.
+            MainActor.assumeIsolated {
+                googleFinished(result: result, failure: failure, nonce: nonce)
             }
-            guard let idToken = result?.user.idToken?.tokenString else {
+        }
+    }
+
+    private func googleFinished(result: GIDSignInResult?, failure: Error?, nonce: String) {
+        if let failure {
+            // Closing Google's sheet isn't an error.
+            if (failure as NSError).code != GIDSignInError.canceled.rawValue {
                 error = "Google sign-in didn't work. Try again, or use email."
-                return
             }
-            // Beemoo keeps its own sign-in; Google's session on the phone isn't needed.
-            GIDSignIn.sharedInstance.signOut()
-            busy = true
-            Task {
-                let outcome = await appSync.session.signInWithGoogle(
-                    baseURL: apiClient.baseURL, idToken: idToken, nonce: nonce,
-                    country: country, marketingOptOut: !inUS && optOut)
-                switch outcome {
-                case .signedIn:
-                    await appSync.afterAccountSignIn()
-                    busy = false
-                    onDone(true)
-                case .refused(let why), .failed(let why):
-                    busy = false
-                    error = why
-                case .ok:
-                    busy = false
-                }
+            return
+        }
+        guard let idToken = result?.user.idToken?.tokenString else {
+            error = "Google sign-in didn't work. Try again, or use email."
+            return
+        }
+        // Beemoo keeps its own sign-in; Google's session on the phone isn't needed.
+        GIDSignIn.sharedInstance.signOut()
+        busy = true
+        Task {
+            let outcome = await appSync.session.signInWithGoogle(
+                baseURL: apiClient.baseURL, idToken: idToken, nonce: nonce,
+                country: country, marketingOptOut: !inUS && optOut)
+            switch outcome {
+            case .signedIn:
+                await appSync.afterAccountSignIn()
+                busy = false
+                onDone(true)
+            case .refused(let why), .failed(let why):
+                busy = false
+                error = why
+            case .ok:
+                busy = false
             }
         }
     }
@@ -393,7 +407,7 @@ struct AccountFlowView: View {
     private func heading(_ title: String, _ subtitle: String) -> some View {
         VStack(spacing: 6) {
             Text(title)
-                .font(.baloo2(28))
+                .font(.baloo2(isPad ? 34 : 28))
                 .foregroundStyle(Color.bmNavy)
                 .multilineTextAlignment(.center)
             Text(subtitle)

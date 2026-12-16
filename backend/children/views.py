@@ -55,6 +55,11 @@ class ChildDetailView(APIView):
     def get(self, request, child_id):
         return Response(ChildSerializer(own_child(request, child_id)).data)
 
+    def delete(self, request, child_id):
+        """Deletes the child and everything saved for them (progress, practice attempts)."""
+        own_child(request, child_id).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     def patch(self, request, child_id):
         child = own_child(request, child_id)
         s = ChildSerializer(child, data=request.data, partial=True)
@@ -206,3 +211,25 @@ class ImportView(APIView):
             {"child": ChildSerializer(child).data, "trialsSaved": saved, "trialsSkipped": skipped},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
+
+
+class DeleteChildDataSerializer(serializers.Serializer):
+    clientId = serializers.UUIDField()
+
+
+class DeleteChildDataView(APIView):
+    """POST /api/v1/children/delete/ {"clientId": ...} — "Delete my child's data" from the app.
+
+    The app knows its child by the id it gave the profile (clientId). Deletes that child of the
+    signed-in parent and everything saved for them: level progress and every practice attempt.
+    Answers 204 whether or not the server had the child (the phone may never have uploaded it),
+    so it's safe to send twice. Never touches another parent's child.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        s = DeleteChildDataSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        deleted, _ = Child.objects.filter(user=request.user, client_id=s.validated_data["clientId"]).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
