@@ -1,0 +1,396 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  BEEMOO backend on AWS (us-east-1): Django on ECS Fargate behind an HTTPS load balancer at
+  api.beemoo.com, PostgreSQL on RDS, sounds/pictures on S3 + CloudFront, secrets in Secrets
+  Manager, and a monthly budget alert. Created and updated by deploy/deploy.sh.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: api.beemoo.com
+  ImageTag:
+    Type: String
+    Default: none
+    Description: Server image tag in the ECR repository (set by deploy.sh).
+  DesiredCount:
+    Type: Number
+    Default: 0
+    Description: How many copies of the server run. 0 until the first image is pushed.
+  AlertEmail:
+    Type: String
+    Default: support@beemoo.com
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 100
+  GoogleClientIds:
+    Type: String
+    Default: 746958148000-0i5krgvj66t822731kh3p10q0ki4lbl1.apps.googleusercontent.com
+  AppleAppAppleId:
+    Type: String
+    Default: "6847874124"
+  AppleSiwaKeyId:
+    Type: String
+    Default: DWQ9F4DQ9K
+  UseCdn:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      Serve sounds/pictures through CloudFront (faster, worldwide). New AWS accounts can't create
+      CloudFront until AWS Support verifies them; until then media comes straight from S3.
+
+Conditions:
+  HasImage: !Not [!Equals [!Ref ImageTag, none]]
+  HasCdn: !Equals [!Ref UseCdn, "true"]
+
+Resources:
+  # ---------------------------------------------------------------- Network
+  # Two public subnets in two zones (the load balancer and RDS need two). No NAT gateway
+  # (~$33/month): the server gets a public address but only accepts traffic from the load balancer.
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{Key: Name, Value: beemoo}]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref InternetGateway}
+  SubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: beemoo-a}]
+  SubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.1.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: beemoo-b}]
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: {RouteTableId: !Ref RouteTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref InternetGateway}
+  SubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SubnetA, RouteTableId: !Ref RouteTable}
+  SubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SubnetB, RouteTableId: !Ref RouteTable}
+
+  LoadBalancerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: beemoo load balancer - HTTP and HTTPS from anywhere
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  ServerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: beemoo server - only from the load balancer
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 8000, ToPort: 8000, SourceSecurityGroupId: !Ref LoadBalancerSecurityGroup}
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: beemoo database - only from the server
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ServerSecurityGroup}
+
+  # ---------------------------------------------------------------- Database
+  DatabaseSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: beemoo database subnets
+      SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: beemoo
+      Engine: postgres
+      EngineVersion: "17"
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      MaxAllocatedStorage: 100
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: beemoo
+      MasterUsername: beemoo
+      ManageMasterUserPassword: true          # password generated and kept in Secrets Manager
+      DBSubnetGroupName: !Ref DatabaseSubnets
+      VPCSecurityGroups: [!Ref DatabaseSecurityGroup]
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 7
+      DeletionProtection: true
+      AutoMinorVersionUpgrade: true
+      CopyTagsToSnapshot: true
+
+  # ---------------------------------------------------------------- Secrets
+  DjangoSecretKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: beemoo Django SECRET_KEY
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+  AppleSignInKey:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: beemoo Sign in with Apple .p8 key contents. Set by deploy.sh from backend/secrets/.
+      SecretString: not-set
+
+  # ---------------------------------------------------------------- Media (sounds and pictures)
+  MediaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        # Without CloudFront the app reads the files straight from S3, so they're public
+        # (they're app sounds and pictures, nothing about families).
+        BlockPublicPolicy: !If [HasCdn, true, false]
+        RestrictPublicBuckets: !If [HasCdn, true, false]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
+  MediaOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: HasCdn
+    Properties:
+      OriginAccessControlConfig:
+        Name: beemoo-media
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  MediaCdn:
+    Type: AWS::CloudFront::Distribution
+    Condition: HasCdn
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: beemoo sounds and pictures
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100      # North America and Europe edge locations
+        Origins:
+          - Id: media
+            DomainName: !GetAtt MediaBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt MediaOriginAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ""}
+        DefaultCacheBehavior:
+          TargetOriginId: media
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6   # AWS managed "CachingOptimized"
+  MediaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MediaBucket
+      PolicyDocument:
+        Statement:
+          - !If
+            - HasCdn
+            - Effect: Allow
+              Principal: {Service: cloudfront.amazonaws.com}
+              Action: s3:GetObject
+              Resource: !Sub ${MediaBucket.Arn}/*
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${MediaCdn}
+            - Effect: Allow
+              Principal: "*"
+              Action: s3:GetObject
+              Resource: !Sub ${MediaBucket.Arn}/*
+
+  # ---------------------------------------------------------------- HTTPS load balancer
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref DomainName
+      ValidationMethod: DNS      # deploy.sh prints the CNAME to add in Cloudflare
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: beemoo
+      Scheme: internet-facing
+      Subnets: [!Ref SubnetA, !Ref SubnetB]
+      SecurityGroups: [!Ref LoadBalancerSecurityGroup]
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: beemoo-server
+      VpcId: !Ref Vpc
+      TargetType: ip
+      Protocol: HTTP
+      Port: 8000
+      HealthCheckPath: /healthz
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: {HttpCode: "200"}
+      TargetGroupAttributes:
+        - {Key: deregistration_delay.timeout_seconds, Value: "20"}
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig: {Protocol: HTTPS, Port: "443", StatusCode: HTTP_301}
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates: [{CertificateArn: !Ref Certificate}]
+      DefaultActions: [{Type: forward, TargetGroupArn: !Ref TargetGroup}]
+
+  # ---------------------------------------------------------------- Server (ECS Fargate)
+  ImageRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: beemoo-backend
+      ImageScanningConfiguration: {ScanOnPush: true}
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"keep the last 10 images",
+          "selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":10},
+          "action":{"type":"expire"}}]}
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties: {ClusterName: beemoo}
+  ServerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /beemoo/server, RetentionInDays: 30}
+  TaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: ecs-tasks.amazonaws.com}, Action: sts:AssumeRole}]
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy]
+      Policies:
+        - PolicyName: read-beemoo-secrets
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref DjangoSecretKey
+                  - !Ref AppleSignInKey
+                  - !GetAtt Database.MasterUserSecret.SecretArn
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Condition: HasImage
+    Properties:
+      Family: beemoo-server
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: "512"
+      Memory: "1024"
+      RuntimePlatform: {CpuArchitecture: X86_64, OperatingSystemFamily: LINUX}
+      ExecutionRoleArn: !GetAtt TaskExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: server
+          Image: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/beemoo-backend:${ImageTag}
+          Essential: true
+          PortMappings: [{ContainerPort: 8000, Protocol: tcp}]
+          Environment:
+            - {Name: DJANGO_DEBUG, Value: "0"}
+            - {Name: DJANGO_ALLOWED_HOSTS, Value: !Ref DomainName}
+            - {Name: NUM_PROXIES, Value: "1"}
+            - {Name: POSTGRES_HOST, Value: !GetAtt Database.Endpoint.Address}
+            - {Name: POSTGRES_PORT, Value: !GetAtt Database.Endpoint.Port}
+            - {Name: POSTGRES_DB, Value: beemoo}
+            - {Name: POSTGRES_USER, Value: beemoo}
+            - {Name: POSTGRES_SSLMODE, Value: require}
+            - {Name: GOOGLE_CLIENT_IDS, Value: !Ref GoogleClientIds}
+            - {Name: APPLE_APP_APPLE_ID, Value: !Ref AppleAppAppleId}
+            - {Name: APPLE_SIWA_KEY_ID, Value: !Ref AppleSiwaKeyId}
+            - {Name: APPLE_ALLOWED_ENVIRONMENTS, Value: "Production,Sandbox"}
+            - {Name: GUNICORN_WORKERS, Value: "3"}
+          Secrets:
+            - {Name: DJANGO_SECRET_KEY, ValueFrom: !Ref DjangoSecretKey}
+            - {Name: POSTGRES_PASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
+            - {Name: APPLE_SIWA_PRIVATE_KEY, ValueFrom: !Ref AppleSignInKey}
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref ServerLogs
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: server
+  Service:
+    Type: AWS::ECS::Service
+    Condition: HasImage
+    DependsOn: HttpsListener
+    Properties:
+      ServiceName: beemoo-server
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref TaskDefinition
+      DesiredCount: !Ref DesiredCount
+      HealthCheckGracePeriodSeconds: 120
+      DeploymentConfiguration:
+        MinimumHealthyPercent: 100
+        MaximumPercent: 200
+        DeploymentCircuitBreaker: {Enable: true, Rollback: true}
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: [!Ref SubnetA, !Ref SubnetB]
+          SecurityGroups: [!Ref ServerSecurityGroup]
+      LoadBalancers: [{ContainerName: server, ContainerPort: 8000, TargetGroupArn: !Ref TargetGroup}]
+
+  # ---------------------------------------------------------------- Cost alert
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: beemoo-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref MonthlyBudgetUSD, Unit: USD}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+Outputs:
+  LoadBalancerDns:
+    Description: Point api.beemoo.com here (Cloudflare CNAME, DNS only / grey cloud).
+    Value: !GetAtt LoadBalancer.DNSName
+  MediaBaseUrl:
+    Description: Where the app loads sounds and pictures from.
+    Value: !If [HasCdn, !Sub "https://${MediaCdn.DomainName}/", !Sub "https://${MediaBucket.RegionalDomainName}/"]
+  MediaBucketName:
+    Value: !Ref MediaBucket
+  MediaDistributionId:
+    Condition: HasCdn
+    Value: !Ref MediaCdn
+  ImageRepositoryUri:
+    Value: !GetAtt ImageRepository.RepositoryUri
+  CertificateArn:
+    Value: !Ref Certificate
+  AppleSignInKeySecretArn:
+    Value: !Ref AppleSignInKey

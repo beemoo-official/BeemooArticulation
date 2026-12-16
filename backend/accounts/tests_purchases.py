@@ -105,3 +105,72 @@ class PurchaseTests(TestCase):
         _, c = self.client_for("mom@example.com")
         r = self.post(c, signed_transaction(environment="Production"))
         self.assertEqual((r.status_code, r.data["code"]), (503, "not_configured"))
+
+
+@override_settings(APPLE_ROOT_CERTIFICATES=[FAKE.root_der], APPLE_BUNDLE_ID=BUNDLE, APPLE_ONLINE_CHECKS=False,
+                   APPLE_ALLOWED_ENVIRONMENTS=["Production", "Sandbox"], APPLE_APP_APPLE_ID=None)
+class PurchaseTagTests(TestCase):
+    """A purchase made while signed in to a Beemoo account carries that account's tag
+    (Apple's appAccountToken), and the subscription goes to that account."""
+
+    setUp = PurchaseTests.setUp
+    tearDown = PurchaseTests.tearDown
+    client_for = PurchaseTests.client_for
+    post = PurchaseTests.post
+
+    def tag(self, c):
+        return c.get("/api/v1/auth/me/").data["appAccountToken"]
+
+    def test_accounts_get_a_lasting_tag(self):
+        _, c = self.client_for("mom@example.com")
+        first = self.tag(c)
+        self.assertEqual(len(first), 36)
+        self.assertEqual(self.tag(c), first)
+        _, dad = self.client_for("dad@example.com")
+        self.assertNotEqual(self.tag(dad), first)
+
+    def test_apple_account_users_get_no_tag(self):
+        hidden = User.objects.create_user(username="apple:sandbox:123")
+        _, key = AuthToken.issue(hidden)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION=f"Token {key}")
+        self.assertIsNone(c.get("/api/v1/auth/me/").data["appAccountToken"])
+
+    def test_tagged_purchase_goes_to_the_tagged_account(self):
+        mom_user, mom = self.client_for("mom@example.com")
+        r = self.post(mom, signed_transaction(appAccountToken=self.tag(mom)))
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(AppleSubscription.objects.get().user, mom_user)
+
+    def test_tagged_purchase_sent_by_someone_else_still_goes_to_the_tagged_account(self):
+        mom_user, mom = self.client_for("mom@example.com")
+        _, dad = self.client_for("dad@example.com")
+        r = self.post(dad, signed_transaction(appAccountToken=self.tag(mom)))
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.data["code"], "subscription_linked_elsewhere")
+        self.assertEqual(r.data["linkedAccount"], "m•••@example.com")
+        self.assertEqual(AppleSubscription.objects.get().user, mom_user)
+        self.assertTrue(mom.get("/api/v1/auth/me/").data["premium"]["active"])
+        self.assertFalse(dad.get("/api/v1/auth/me/").data["premium"]["active"])
+
+    def test_unknown_or_malformed_tag_goes_to_the_sender(self):
+        mom_user, mom = self.client_for("mom@example.com")
+        self.post(mom, signed_transaction(original="2000000000000011",
+                                          appAccountToken="00000000-0000-4000-8000-000000000000"))
+        self.post(mom, signed_transaction(original="2000000000000021", appAccountToken="not-a-uuid"))
+        self.assertEqual(AppleSubscription.objects.filter(user=mom_user).count(), 2)
+
+    def test_existing_subscription_is_not_moved_by_a_tag(self):
+        mom_user, mom = self.client_for("mom@example.com")
+        _, dad = self.client_for("dad@example.com")
+        self.post(mom, signed_transaction())
+        r = self.post(dad, signed_transaction(expires_in_days=37, appAccountToken=self.tag(dad)))
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(AppleSubscription.objects.get().user, mom_user)
+
+    def test_deleting_the_account_removes_its_tag(self):
+        from accounts.models import AppAccountToken
+        user, c = self.client_for("mom@example.com")
+        self.tag(c)
+        user.delete()
+        self.assertFalse(AppAccountToken.objects.exists())

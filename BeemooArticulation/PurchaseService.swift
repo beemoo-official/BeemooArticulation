@@ -55,7 +55,8 @@ final class PurchaseService {
         do {
             let loaded = try await Product.products(for: Self.productIDs)
             products = Dictionary(uniqueKeysWithValues: loaded.map { ($0.id, $0) })
-            if let monthly = products[Self.monthlyID], let sub = monthly.subscription {
+            // The free week is on the yearly plan.
+            if let yearly = products[Self.yearlyID], let sub = yearly.subscription {
                 trialEligible = await sub.isEligibleForIntroOffer
             }
         } catch {
@@ -77,11 +78,15 @@ final class PurchaseService {
         currentSignedTransactions = signed
     }
 
-    func purchase(_ productID: String) async -> Outcome {
+    /// `appAccountToken`: the signed-in Beemoo account's tag; Apple signs it into the transaction
+    /// so the server knows which account bought it. nil when there's no account.
+    func purchase(_ productID: String, appAccountToken: UUID? = nil) async -> Outcome {
         if products.isEmpty { await loadProducts() }
         guard let product = products[productID] else { return .failed("The App Store didn't return this plan.") }
+        var options: Set<Product.PurchaseOption> = []
+        if let appAccountToken { options.insert(.appAccountToken(appAccountToken)) }
         do {
-            switch try await product.purchase() {
+            switch try await product.purchase(options: options) {
             case .success(let verification):
                 guard case .verified(let t) = verification else {
                     return .failed("Apple couldn't verify the purchase.")
@@ -116,7 +121,7 @@ final class PurchaseService {
         return "\(p.displayPrice)/\(Self.unitName(period))"
     }
 
-    /// e.g. "7 days free, then $14.99/month. Cancel anytime." — or without the trial if the
+    /// e.g. "7 days free, then $69.99/year. Cancel anytime." — or without the trial if the
     /// Apple account already used it.
     func termsLine(_ productID: String) -> String? {
         guard let price = priceText(productID) else { return nil }

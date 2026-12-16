@@ -40,18 +40,24 @@ def apple_root_certificates() -> tuple[bytes, ...]:
     return tuple(p.read_bytes() for p in sorted(ROOT_CERT_DIR.glob("*.cer")))
 
 
+def _unverified(signed: str) -> dict:
+    import jwt
+    try:
+        return jwt.decode(signed, options={"verify_signature": False})
+    except Exception:
+        raise AppleProofError("unreadable")
+
+
 def _verifier(signed: str, environment_field: str):
     """Reads the environment the data claims, checks it's allowed here, and returns
     (environment name, a verifier for it). Nothing is trusted until the verifier has checked it."""
-    import jwt
+    return _verifier_for(_unverified(signed).get(environment_field))
+
+
+def _verifier_for(env_name):
     from appstoreserverlibrary.models.Environment import Environment
     from appstoreserverlibrary.signed_data_verifier import SignedDataVerifier
 
-    try:
-        unverified = jwt.decode(signed, options={"verify_signature": False})
-    except Exception:
-        raise AppleProofError("unreadable")
-    env_name = unverified.get(environment_field)
     try:
         environment = Environment(env_name)
     except ValueError:
@@ -96,3 +102,26 @@ def verify_signed_transaction(signed: str):
     if not decoded.originalTransactionId or not decoded.productId:
         raise AppleProofError("incomplete_transaction")
     return env_name, decoded
+
+
+def verify_notification(signed: str):
+    """Checks an App Store Server Notification (version 2) and returns
+    (environment, notification, its transaction or None, its renewal info or None), or raises.
+    The transaction and renewal info inside are signed by Apple too and checked the same way."""
+    from appstoreserverlibrary.signed_data_verifier import VerificationException
+
+    claimed = _unverified(signed)
+    section = claimed.get("data") or claimed.get("summary") or {}
+    env_name, verifier = _verifier_for(section.get("environment") if isinstance(section, dict) else None)
+    try:
+        notification = verifier.verify_and_decode_notification(signed)
+        data = notification.data
+        transaction = (verifier.verify_and_decode_signed_transaction(data.signedTransactionInfo)
+                       if data and data.signedTransactionInfo else None)
+        renewal = (verifier.verify_and_decode_renewal_info(data.signedRenewalInfo)
+                   if data and data.signedRenewalInfo else None)
+    except VerificationException as e:
+        raise AppleProofError(f"verification_failed:{e.status.name}")
+    if transaction is not None and (not transaction.originalTransactionId or not transaction.productId):
+        raise AppleProofError("incomplete_transaction")
+    return env_name, notification, transaction, renewal

@@ -138,16 +138,21 @@ def mask_email(email: str) -> str:
 
 def account_payload(user):
     from .models import AppleAccount
+    from .models import AppAccountToken
     profile = getattr(user, "parent_profile", None)
+    hidden = user.username.startswith(AppleAccount.HIDDEN_USER_PREFIX)
     return {
         # "account": a Beemoo account with an email. "appleAccount": no Beemoo account yet; the
         # child's data is kept under the parent's Apple account.
-        "type": "appleAccount" if user.username.startswith(AppleAccount.HIDDEN_USER_PREFIX) else "account",
+        "type": "appleAccount" if hidden else "account",
         "email": user.email,
         "marketingEmails": bool(profile and profile.marketing_emails),
         "country": profile.country if profile else "",
         "dateJoined": user.date_joined,
         "premium": premium_payload(user),
+        # Handed to Apple with each purchase so it comes back signed inside the transaction.
+        # Only real accounts: an Apple-account family's purchases are already theirs.
+        "appAccountToken": None if hidden else str(AppAccountToken.for_user(user).token),
     }
 
 

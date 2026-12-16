@@ -11,12 +11,11 @@ Owner: **Anthony** = needs your decision, account or action · **Claude** = buil
 ## Decisions needed (Anthony)
 - Decided (Dec 15): games and the home screen are sideways; everything for parents (setup, sign-up/sign-in, paywall, grown-ups area, settings) is upright on iPhone, like ABCmouse's Parent Center. iPad rotates freely.
 
-- [ ] Subscription prices (monthly / yearly) and free-trial length. The app currently uses placeholders in `BeemooArticulation/Beemoo.storekit`: $14.99/month, $69.99/year, 7-day free trial on both. Replace them there and create the real products in App Store Connect with the same ids (`beemoo.premium.monthly`, `beemoo.premium.yearly`).
-- [ ] Offer screen plan layout: "Try It FREE!" starts the monthly plan; the yearly plan is a "Best value: $69.99/year" link under the price line (like ABCmouse's fine print). Confirm or change. For reference: ABCmouse $14.99/mo or $69.99/yr; Speech Blubs $14.49/mo.
 - [ ] What stays free ("Basic Access") — sets the locked-content pop-up and the Basic box wording on the offer screen.
 - [ ] Sign-in email sending address (currently placeholder `hello@beemoo.com`) and a SendGrid account.
-- [ ] Real Terms & Conditions and Privacy Policy URLs on beemoo.com (offer screen currently links to placeholders `beemoo.com/terms` and `beemoo.com/privacy`).
-- [ ] Google sign-in is in "Testing" (only listed test users can sign in; support@beemoo.com is one). Before launch: finish Branding (logo, home page, privacy policy, terms links, authorized domain beemoo.com) and click "Publish app" in Google Auth Platform → Audience (project `beemoo-517817`, under support@beemoo.com).
+- [ ] CloudFront for media: ask AWS Support to verify the account, then deploy with `UseCdn=true` and point the app at the new media address.
+- [ ] Turn on Apple's notifications once the server is on a public HTTPS address: App Store Connect → the app → App Information → App Store Server Notifications → Production and Sandbox URL `https://<server>/api/v1/purchases/apple/notifications/`, Version 2. Then send Apple's test notification (needs an App Store Server API key) and check it arrives. Until then the server only learns about changes when the app opens.
+- [ ] Write a Terms & Conditions page and publish it on beemoo.com (there is none yet). Then point the app's links at the live pages: the offer screen's Terms and Privacy links go to `beemoo.com/terms` and `beemoo.com/privacy`, which don't exist; the live privacy policy is https://www.beemoo.com/privacy-policy/. Also add the terms link to Google's consent screen (Google Auth Platform → Branding). Apple checks these links in review.
 - [ ] Once SendGrid is set up: register the sending domain/address with Apple (Sign in with Apple → email communication), so emails reach "Hide My Email" addresses.
 - [ ] Launch countries (affects marketing-email rules and legal review).
 - [ ] Offer screen wording: the five benefit lines, the badge ("Speech practice / Ages 3–9 / made fun"), the Basic Access line, and the copyright holder name ("© 2026 Beemoo" is a placeholder).
@@ -35,12 +34,11 @@ Owner: **Anthony** = needs your decision, account or action · **Claude** = buil
 Order agreed Dec 14, 2026:
 
 - [ ] Test the new-phone restore for real: delete and reinstall the app (and on a second device) with an Apple Sandbox test account. The simulator test kept the sign-in token, so it didn't prove a fresh Apple-account sign-in after reinstall.
-- [ ] Server: only allow the Apple-account sign-in for families with a subscription (the app checks today; the server doesn't) — once purchases exist.
 - [ ] Before release: the "Treat as subscribed" switch and the Testing section are debug-only (compiled out of App Store builds) — confirm in the release build.
 - [ ] Grown-ups question is now "Enter the year you were born" (18–122, Beemoo's own number pad, never saved): built, 2 tests pass, checked on the iPhone 17e (all four digits show before opening). Still to check on the Pro Max and iPad.
 - [ ] Sign-in screens: the country for the marketing-email rule comes from the phone's region; switch to the App Store storefront country (StoreKit gives a 3-letter code).
 - [ ] Server: App Store Server Notifications (version 2) endpoint, so renewals, cancellations and refunds are recorded even when the app isn't opened. Needs the App Store Connect app record.
-- [ ] Linking rules: account ↔ subscription both ways (purchases by a signed-in Beemoo account should carry its id as Apple's `appAccountToken`), merge children (further-along progress wins), one subscription per account.
+- [ ] Linking rules: account ↔ subscription both ways, merge children (further-along progress wins), one subscription per account.
 - [ ] Anthony: back up `AuthKey_DWQ9F4DQ9K.p8` somewhere safe (e.g. password manager) and then delete the copy in Downloads. Apple can't re-download it. The server's copy is in `backend/secrets/` (ignored by git and Docker).
 - [ ] Try Sign in with Apple + "Delete my account" end to end on the iPhone (needs `docker compose up -d` first). Sign-ins from before Dec 15 have no refresh token; sign in with Apple again once.
 - [ ] AWS: give the server the Sign in with Apple key through a secret store, not a file in the image.
@@ -59,10 +57,10 @@ Order agreed Dec 14, 2026:
 
 ## Before going live on AWS (Claude, with Anthony for accounts)
 
-- [ ] Host the backend on AWS with a public HTTPS address; database on Amazon RDS for PostgreSQL.
+- [ ] Host the backend on AWS (in progress Dec 15): `deploy/beemoo-aws.yaml` (ECS Fargate x86 + HTTPS load balancer at api.beemoo.com, RDS PostgreSQL 17, S3 media, Secrets Manager, $100/month budget alert). Deploys automatically from GitHub Actions on push to main (`.github/workflows/backend-deploy.yml`: tests first, then AWS setup, media upload, image build, rollout); AWS trusts only this repo's main branch (`deploy/github-deploy-role.yaml`, no stored keys). `deploy/deploy.sh` is the manual fallback. Cloudflare certificate-check CNAME added. First attempt rolled back: new AWS account can't create CloudFront until AWS Support verifies it, so media is served straight from S3 for now (`UseCdn=false`). Left over: empty bucket `beemoo-media-621758430660` (safe to delete). Next: create the GitHub role stack, GitHub secret `APPLE_SIWA_PRIVATE_KEY`, first push, Cloudflare `api` CNAME → load balancer (DNS only), app switch to AWS, latency check.
 - [ ] Production settings: real `SECRET_KEY` from a secret store (the current one is a development key), `DEBUG` off, `ALLOWED_HOSTS` limited, CORS limited, real database password.
 - [ ] Rate limits (sign-in tries, email codes) need a shared cache (e.g. Redis) and the real client address from the load balancer.
-- [ ] Run database migrations as a deploy step.
+- [x] Run database migrations as a deploy step (the AWS image runs `migrate` before starting).
 - [ ] Set `APPLE_APP_APPLE_ID` (the app's numeric id from App Store Connect, once the app record exists) — the server refuses App Store (Production) data without it.
 - [ ] Production must run with `DEBUG` off so `APPLE_ALLOWED_ENVIRONMENTS` drops "Xcode" (Xcode test data isn't signed by Apple) and `APPLE_ONLINE_CHECKS` is on.
 - [ ] SendGrid as the email backend (`EMAIL_BACKEND` env setting).
@@ -70,8 +68,9 @@ Order agreed Dec 14, 2026:
 
 ## Housekeeping (Anthony decides when)
 
-- [ ] Simulator testing tip: the test subscription bought on Dec 15 is still active in the simulator. To see the free-trial offer again, delete it in Xcode → Debug → StoreKit → Manage Transactions.
+- [ ] Google: add the Beemoo logo to the consent screen (triggers Google verification).
 
+- [ ] AWS: make an everyday admin login with MFA instead of using the root login; check MFA is on for root.
 - [ ] Unused files kept on purpose: old home, tab bar and sound-picker files; `OnboardingProgressDots.swift` (dots removed Dec 14). Delete when you're ready.
 - [ ] Leftovers: `.sh_reuse_sheet.jpg` in the repo root; `backend/db.sqlite3` and `backend/sqlite_export.json` (old SQLite data, kept as backup after the move to Postgres).
 - [ ] SH-sound images were generated and delivered (`SH_images_cutouts_all.zip`) but not added to the app yet.
@@ -79,6 +78,14 @@ Order agreed Dec 14, 2026:
 - [ ] Nothing from this work is committed to git yet.
 
 ## Done
+- [x] Server check for families without a Beemoo account (Dec 15): they can save a child, progress or practice attempts only while the server has an active subscription for them (403 `subscription_required` otherwise); reading and deleting their own data always work; Beemoo accounts aren't affected (`accounts/permissions.py`). After a purchase the app now records the subscription before uploading. Note: Settings → Testing → "Treat as subscribed" no longer lets an unsubscribed Apple-account sign-in save to the server — use an Xcode test purchase instead. Server 4 new tests (140 total, local Postgres); app 1 new test (35 pass).
+- [x] Live updates from Apple (App Store Server Notifications V2), Dec 15: `POST /api/v1/purchases/apple/notifications/` (no sign-in; Apple's signature on the notification and on the transaction inside is checked, forged or other-app ones refused). Updates the recorded subscription for renewals, expiry, refunds and refund reversals, and keeps Premium during Apple's billing grace period until it ends. A late, older message can't undo a newer one (refund state follows the newest transaction Apple signed). A subscription not recorded yet goes to the account whose purchase tag it carries, otherwise it's skipped until the app sends it. Other environments are acknowledged and ignored. Migration 0008. Server 11 tests (136 total, local Postgres).
+- [x] Purchases tagged with the Beemoo account (Dec 15): each real account gets a permanent random purchase tag (UUID, `AppAccountToken`, migration 0007), returned as `appAccountToken` in the account details (none for Apple-account families). The app hands it to Apple when a signed-in parent buys (StoreKit `.appAccountToken`), so Apple signs it into the purchase. The server gives a new subscription to the tagged account even if the phone is signed in as someone else (that phone gets the usual 409 "belongs to another account"); untagged or unknown tags work as before; existing subscriptions are never moved. Older sign-ins fetch the tag from `auth/me` once. Server 7 tests (125 total, local Postgres); app 4 tests (34 pass, iPhone 17e simulator). Needs `docker compose exec backend python manage.py migrate`.
+- [x] Google sign-in published (Dec 15): Google Auth Platform branding — app name Beemoo, home page https://www.beemoo.com, privacy policy https://www.beemoo.com/privacy-policy/, authorized domain beemoo.com, support email support@beemoo.com; publishing status In production (any Google account can sign in; no Google review needed with basic scopes and no logo).
+- [x] Yearly plan availability: "1 Year Upfront" is on sale in all countries (set automatically with the price). The panel that errored earlier was the optional "Monthly with a 12-Month Commitment" option, left off (Dec 15).
+- [x] Offer screen with the yearly-first plans checked on iPad (A16), iPhone 17 Pro Max and iPhone 17e simulators: "Try It FREE!", "7 days free, then $69.99/year. Cancel anytime.", "Or pay monthly: $14.99/month", nothing cut off (Dec 15). Simulator tip: to see the offer again after a test purchase, delete it in Xcode's Transactions window (debug bar StoreKit button), relaunch the app, then Settings → Testing → Restart onboarding.
+- [x] Grown-ups gate checked on iPhone 17e and 17 Pro Max simulators: keypad fits, 1990 opens Grown-ups upright (Dec 15).
+- [x] Subscription products and prices (Dec 16): App Store Connect group "Beemoo Premium" — level 1 "Beemoo Premium Yearly" (`beemoo.premium.yearly`) $69.99/year with a 7-day free trial; level 2 "Beemoo Premium Monthly" (`beemoo.premium.monthly`) $14.99/month, no trial; prices auto-converted for 175 countries; en-US display names and descriptions. `Beemoo.storekit` matches. Offer screen: "Try It FREE!" starts the yearly trial ("7 days free, then $69.99/year. Cancel anytime."), with "Or pay monthly: $14.99/month" as the link under it; trial eligibility now read from the yearly plan.
 - [x] App Store Connect app record created (Dec 15): "Beemoo: Kids Speech Therapy" (name can change before release), English (U.S.), bundle `beemoo.BeemooArticulation`, SKU `beemoo-ios`, App Store ID 6847874124 (set as `APPLE_APP_APPLE_ID` in `compose.yaml`).
 - [x] Sign in with Apple key "Beemoo Sign in with Apple" registered (key ID DWQ9F4DQ9K, primary App ID beemoo.BeemooArticulation), downloaded and copied to `backend/secrets/` (ignored by git and Docker); key ID and path set in `compose.yaml`. Apple accepted the key in a test call (Dec 15).
 - [x] "Delete my account" (Grown-ups → Account, signed in): subscribers first see "Your subscription won't stop" (billed by Apple) with Manage subscription (Apple's own page in the app) / Continue deleting; then "Delete your Beemoo account?" (can't be undone). Server `auth/delete-account/` deletes the account and everything under it (children, progress, attempts, profile, sign-ins on all devices, Apple/Google links, Apple-ID link, subscription record, emailed codes) and revokes Sign in with Apple with Apple first (once the key is set). Phone signs out and returns to setup; nothing deleted if the server can't be reached. A subscriber who comes back starts fresh and their subscription relinks. Migration 0006. Server 10 tests (118 total, local Postgres; Docker in the workspace wouldn't start); app 2 tests (30 pass). Not yet tried on screen (needs a signed-in account) (Dec 15).

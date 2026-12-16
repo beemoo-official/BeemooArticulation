@@ -1,0 +1,26 @@
+# BEEMOO backend for AWS (ECS Fargate). Local development keeps using ./Dockerfile via compose.yaml.
+# Built and pushed by ../deploy/deploy.sh. Media (sounds/pictures) is not in the image: it's on S3/CloudFront.
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+
+COPY . .
+
+# Admin CSS/JS, served by WhiteNoise. The key here is only for this build step.
+RUN DJANGO_DEBUG=0 DJANGO_SECRET_KEY=collectstatic-only DJANGO_ALLOWED_HOSTS=localhost \
+    python manage.py collectstatic --noinput
+
+# Run as an ordinary user, not root.
+RUN useradd --create-home --uid 10001 beemoo && chown -R beemoo /app
+USER beemoo
+
+EXPOSE 8000
+# Applies any new database migrations, then starts the web server.
+CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn beemoo.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 30 --access-logfile -"]

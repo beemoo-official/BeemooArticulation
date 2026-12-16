@@ -11,9 +11,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .apple_account import AppleNotConfigured, AppleProofError, verify_app_transaction, verify_signed_transaction
+from .apple_account import (AppleNotConfigured, AppleProofError, verify_app_transaction, verify_notification,
+                            verify_signed_transaction)
+from .subscriptions import apply_transaction, from_ms
 from .emails import send_sign_in_email
-from .models import AppleAccount, AppleSubscription, AuthToken, EmailSignInCode, SignInIdentity
+from .models import AppAccountToken, AppleAccount, AppleSubscription, AuthToken, EmailSignInCode, SignInIdentity
 from .serializers import (
     AppleAccountSerializer,
     AppleSignInSerializer,
@@ -266,16 +268,15 @@ class AppleAccountSignInView(APIView):
 
 # --- Apple in-app purchases ---------------------------------------------------------------
 
-def _from_ms(ms):
-    from datetime import datetime, timezone as dt_tz
-    return datetime.fromtimestamp(ms / 1000, tz=dt_tz.utc) if ms else None
-
-
 class ApplePurchaseView(APIView):
     """POST /api/v1/purchases/apple/ — the app sends a signed StoreKit transaction after a purchase,
     renewal or restore. The server checks Apple's signature and records the subscription for the
     signed-in user (a Beemoo account or the Apple-account user). One subscription belongs to one
     account: a subscription already recorded for someone else is refused (409), not moved.
+
+    A purchase made while signed in to a Beemoo account carries that account's tag
+    (`appAccountToken`, signed by Apple). A new subscription goes to the tagged account even if
+    this phone is now signed in as someone else; the phone then gets the same 409.
     """
 
     permission_classes = [permissions.IsAuthenticated]
@@ -304,19 +305,70 @@ class ApplePurchaseView(APIView):
                                  "linkedAccount": mask_email(owner.email) if owner.email else None},
                                 status=status.HTTP_409_CONFLICT)
             if sub is None:
-                sub = AppleSubscription(user=request.user, environment=environment,
+                tagged = AppAccountToken.owner_of(getattr(t, "appAccountToken", None))
+                sub = AppleSubscription(user=tagged or request.user, environment=environment,
                                         original_transaction_id=t.originalTransactionId)
-            expires = _from_ms(t.expiresDate)
-            # Renewals arrive in any order: keep the latest expiry seen.
-            if sub.expires_at is None or (expires and expires > sub.expires_at):
-                sub.expires_at = expires
-                sub.product_id = t.productId
-            elif not sub.product_id:
-                sub.product_id = t.productId
-            sub.revoked_at = _from_ms(t.revocationDate)
-            sub.app_transaction_id = getattr(t, "appTransactionId", None) or sub.app_transaction_id
+            apply_transaction(sub, t)
             sub.save()
+        if sub.user_id != request.user.id:
+            owner = sub.user
+            return Response({"detail": "This subscription belongs to another Beemoo account.",
+                             "code": "subscription_linked_elsewhere",
+                             "linkedAccount": mask_email(owner.email) if owner.email else None},
+                            status=status.HTTP_409_CONFLICT)
         return Response({"premium": premium_payload(request.user)})
+
+
+# Notification types after which no grace period applies any more (paid again, ended, refunded).
+GRACE_ENDS = {"DID_RENEW", "SUBSCRIBED", "EXPIRED", "GRACE_PERIOD_EXPIRED", "REFUND", "REVOKE"}
+
+
+class AppleNotificationView(APIView):
+    """POST /api/v1/purchases/apple/notifications/ — App Store Server Notifications (version 2).
+
+    Apple calls this whenever a subscription changes (renewal, cancellation running out, billing
+    problem, refund, ...), so the server knows without waiting for the app to open. Nothing is
+    trusted until Apple's signature is checked. A subscription not recorded yet is filed under the
+    Beemoo account whose purchase tag it carries; with no known tag it's skipped (the app sends it
+    when it next opens). Any 2xx tells Apple to stop retrying.
+    """
+
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        signed = request.data.get("signedPayload") if hasattr(request.data, "get") else None
+        if not isinstance(signed, str) or not signed:
+            return Response({"code": "no_payload"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            environment, n, t, renewal = verify_notification(signed)
+        except AppleNotConfigured:
+            return Response({"code": "not_configured"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except AppleProofError as e:
+            if e.code == "environment_not_allowed":
+                return Response({"result": "ignored_environment"})   # not for this server: don't retry
+            logger.warning("Refused an App Store notification: %s", e.code)
+            return Response({"code": "invalid_apple_proof"}, status=status.HTTP_400_BAD_REQUEST)
+
+        kind, subtype = n.rawNotificationType, n.rawSubtype
+        if t is None:
+            return Response({"result": "nothing_to_update", "type": kind})
+        with transaction.atomic():
+            sub = (AppleSubscription.objects.select_for_update()
+                   .filter(environment=environment, original_transaction_id=t.originalTransactionId).first())
+            if sub is None:
+                owner = AppAccountToken.owner_of(getattr(t, "appAccountToken", None))
+                if owner is None:
+                    return Response({"result": "unknown_subscription", "type": kind})
+                sub = AppleSubscription(user=owner, environment=environment,
+                                        original_transaction_id=t.originalTransactionId)
+            apply_transaction(sub, t)
+            if kind == "DID_FAIL_TO_RENEW" and subtype == "GRACE_PERIOD" and renewal is not None:
+                sub.grace_expires_at = from_ms(getattr(renewal, "gracePeriodExpiresDate", None))
+            elif kind in GRACE_ENDS:
+                sub.grace_expires_at = None
+            sub.save()
+        return Response({"result": "updated", "type": kind})
 
 
 class LinkAppleAccountView(APIView):

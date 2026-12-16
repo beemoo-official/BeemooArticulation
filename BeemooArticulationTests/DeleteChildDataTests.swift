@@ -49,6 +49,22 @@ extension StubServerTests {
             return (sync, profiles, progress, attempts, leo.id)
         }
 
+        /// After a purchase the subscription is recorded before any upload: with no Beemoo account,
+        /// the server only keeps a family's data once it knows they subscribe.
+        @Test func purchaseIsRecordedBeforeTheChildIsUploaded() async {
+            let (sync, profiles, progress, attempts, _) = await setUp()
+            defer { withExtendedLifetime((profiles, progress, attempts)) {} }  // AppSync holds these weakly
+            StubServer.answer = { _ in (200, ["premium": ["active": true], "id": 1, "clientId": UUID().uuidString,
+                                              "name": "Leo", "focusAreas": [], "progress": [] as [Any]] as [String: Any]) }
+            await sync.recordPurchase(signedTransaction: "signed.purchase")
+            let paths = StubServer.requests.map { $0.request.url!.path }
+            let purchase = paths.firstIndex { $0.hasSuffix("/purchases/apple") }
+            let firstChildCall = paths.firstIndex { $0.contains("/children") }
+            #expect(purchase != nil)
+            #expect(firstChildCall != nil)
+            if let purchase, let firstChildCall { #expect(purchase < firstChildCall) }
+        }
+
         @Test func deletesOnTheServerThenThePhone() async {
             let (sync, profiles, progress, attempts, leoID) = await setUp()
             StubServer.answer = { _ in (204, [String: Any]()) }

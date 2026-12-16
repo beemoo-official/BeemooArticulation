@@ -23,6 +23,10 @@ REVOKE_URL = "https://appleid.apple.com/auth/revoke"
 
 
 def _private_key() -> str | None:
+    injected = getattr(settings, "APPLE_SIWA_PRIVATE_KEY", "")
+    if injected:
+        # On AWS the secret starts as a placeholder until deploy.sh stores the real key.
+        return injected if "PRIVATE KEY" in injected else None
     path = settings.APPLE_SIWA_PRIVATE_KEY_PATH
     if not path:
         return None

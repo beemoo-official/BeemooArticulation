@@ -44,12 +44,13 @@ class LinkHelpers(TestCase):
         token = APIClient().post("/api/v1/auth/apple-account/", {"appTransaction": FAKE.sign(app_id)},
                                  format="json").data["token"]
         c = self.as_token(token)
+        # Subscription first: without one, the server doesn't keep a family's data.
+        c.post("/api/v1/purchases/apple/", {"signedTransaction": signed_transaction()}, format="json")
         c.post("/api/v1/children/import/", {
             "child": {"clientId": self.cid, "name": "Leo", "focusAreas": ["clear-speech"]},
             "progress": [{"sound": "s", "highestUnlockedLevel": 3, "levelAccuracy": {"1": 0.9},
                           "levelTrialCounts": {"1": 20}}],
             "trials": [trial(1), trial(2)]}, format="json")
-        c.post("/api/v1/purchases/apple/", {"signedTransaction": signed_transaction()}, format="json")
         return token
 
     def real_account(self, email="mom@example.com"):

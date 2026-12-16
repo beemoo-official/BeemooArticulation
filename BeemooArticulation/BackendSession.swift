@@ -27,6 +27,9 @@ final class BackendSession {
     private(set) var appleUserID: String?
     /// Signed in to a Beemoo account (with an email), not just the Apple account.
     var hasAccount: Bool { isSignedIn && accountType == "account" }
+    /// The account's purchase tag from the server. Handed to Apple with each purchase (StoreKit's
+    /// `appAccountToken`), so the signed purchase says which Beemoo account bought it.
+    private(set) var appAccountToken: UUID?
 
     private let keychain: KeychainStore
     private let defaults: UserDefaults
@@ -36,6 +39,7 @@ final class BackendSession {
     private static let accountTypeKey = "beemoo.auth.accountType"
     private static let emailKey = "beemoo.auth.email"
     private static let appleUserIDKey = "beemoo.auth.appleUserID"
+    private static let appAccountTokenKey = "beemoo.auth.appAccountToken"
 
     init(keychain: KeychainStore = .signInToken,
          defaults: UserDefaults = .standard,
@@ -49,6 +53,7 @@ final class BackendSession {
         self.accountType = token == nil ? nil : defaults.string(forKey: Self.accountTypeKey)
         self.email = token == nil ? nil : defaults.string(forKey: Self.emailKey)
         self.appleUserID = token == nil ? nil : defaults.string(forKey: Self.appleUserIDKey)
+        self.appAccountToken = token == nil ? nil : defaults.string(forKey: Self.appAccountTokenKey).flatMap { UUID(uuidString: $0) }
     }
 
     /// StoreKit's AppTransaction exactly as the App Store signed it.
@@ -119,6 +124,7 @@ final class BackendSession {
             guard let token = json["token"] as? String else { return .failed("No token in the answer") }
             let account = json["account"] as? [String: Any]
             store(token: token, accountType: account?["type"] as? String ?? "account",
+                  appAccountToken: account?["appAccountToken"] as? String,
                   email: account?["email"] as? String ?? email)
             return .signedIn(created: json["created"] as? Bool ?? false)
         case 400: return .refused(json["detail"] as? String ?? Self.firstError(json) ?? "That code isn't right.")
@@ -146,6 +152,7 @@ final class BackendSession {
             guard let token = json["token"] as? String else { return .failed("No token in the answer") }
             let account = json["account"] as? [String: Any]
             store(token: token, accountType: account?["type"] as? String ?? "account",
+                  appAccountToken: account?["appAccountToken"] as? String,
                   email: account?["email"] as? String)
             if let appleUserID {
                 defaults.set(appleUserID, forKey: Self.appleUserIDKey)
@@ -173,6 +180,7 @@ final class BackendSession {
             guard let token = json["token"] as? String else { return .failed("No token in the answer") }
             let account = json["account"] as? [String: Any]
             store(token: token, accountType: account?["type"] as? String ?? "account",
+                  appAccountToken: account?["appAccountToken"] as? String,
                   email: account?["email"] as? String)
             return .signedIn(created: json["created"] as? Bool ?? false)
         case 400, 403, 503: return .refused(json["detail"] as? String ?? "Google sign-in didn't work. Try again.")
@@ -298,10 +306,29 @@ final class BackendSession {
         defaults.removeObject(forKey: Self.accountTypeKey)
         defaults.removeObject(forKey: Self.emailKey)
         defaults.removeObject(forKey: Self.appleUserIDKey)
+        defaults.removeObject(forKey: Self.appAccountTokenKey)
         token = nil
         accountType = nil
         email = nil
         appleUserID = nil
+        appAccountToken = nil
+    }
+
+    /// The purchase tag to hand Apple, for a signed-in Beemoo account; nil otherwise (no account,
+    /// or the server can't be reached — the purchase then goes ahead untagged, as before).
+    /// Sign-ins made before tags existed ask the server once.
+    func purchaseTag(baseURL: URL) async -> UUID? {
+        guard hasAccount else { return nil }
+        if let appAccountToken { return appAccountToken }
+        let request = authorizedRequest(baseURL.appendingPathComponent("api/v1/auth/me/"))
+        guard let (data, response) = try? await urlSession.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let value = json["appAccountToken"] as? String, let tag = UUID(uuidString: value)
+        else { return nil }
+        defaults.set(value, forKey: Self.appAccountTokenKey)
+        appAccountToken = tag
+        return tag
     }
 
     func authorizedRequest(_ url: URL) -> URLRequest {
@@ -310,7 +337,7 @@ final class BackendSession {
         return request
     }
 
-    private func store(token: String, accountType: String, email: String? = nil) {
+    private func store(token: String, accountType: String, appAccountToken: String? = nil, email: String? = nil) {
         keychain.save(token)
         defaults.set(accountType, forKey: Self.accountTypeKey)
         defaults.set(email, forKey: Self.emailKey)
@@ -320,6 +347,9 @@ final class BackendSession {
         self.accountType = accountType
         self.email = email
         self.appleUserID = nil
+        let tag = appAccountToken.flatMap { UUID(uuidString: $0) }
+        defaults.set(tag?.uuidString, forKey: Self.appAccountTokenKey)
+        self.appAccountToken = tag
     }
 
     /// POSTs JSON without a token; returns (status, JSON object). Status 0 = no connection.

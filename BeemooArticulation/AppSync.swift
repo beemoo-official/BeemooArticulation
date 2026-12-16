@@ -55,6 +55,12 @@ final class AppSync {
         }
     }
 
+    /// The signed-in account's purchase tag for Apple, or nil (no account, or not reachable).
+    func purchaseTag() async -> UUID? {
+        guard let api = apiClient else { return nil }
+        return await session.purchaseTag(baseURL: api.baseURL)
+    }
+
     enum DeleteResult: Equatable {
         case deleted
         case failed(String)
@@ -189,16 +195,17 @@ final class AppSync {
         return restored
     }
 
-    /// After a purchase (or a renewal arriving): sign in with the Apple account if needed, send the
-    /// child's data, and have the server record the subscription.
+    /// After a purchase (or a renewal arriving): sign in with the Apple account if needed, have the
+    /// server record the subscription, then send the child's data. The subscription goes first:
+    /// with no Beemoo account, the server only keeps a family's data once it knows they subscribe.
     func recordPurchase(signedTransaction: String) async {
         guard let api = apiClient else { return }
         if !session.isSignedIn {
             status = describe(await session.signInWithAppleAccount(baseURL: api.baseURL))
         }
         guard session.isSignedIn else { return }
-        await syncNow()
         noteSubscription(await session.recordApplePurchase(baseURL: api.baseURL, signedTransaction: signedTransaction))
+        await syncNow()
     }
 
     private func noteSubscription(_ result: BackendSession.PurchaseRecordResult) {

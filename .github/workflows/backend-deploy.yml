@@ -1,0 +1,153 @@
+# Tests the backend, then deploys it to AWS (deploy/beemoo-aws.yaml) on every push to main that
+# changes the backend, the AWS setup or this file. Can also be started by hand (Actions tab →
+# "Backend: test and deploy to AWS" → Run workflow).
+#
+# AWS access: no stored keys. GitHub proves to AWS that the run is this repository's main branch
+# (OpenID Connect) and gets a short-lived session for the role made by deploy/github-deploy-role.yaml.
+name: "Backend: test and deploy to AWS"
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "deploy/**", ".github/workflows/backend-deploy.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  STACK: beemoo
+  DOMAIN: api.beemoo.com
+  DEPLOY_ROLE: arn:aws:iam::621758430660:role/beemoo-github-deploy
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_DB: beemoo, POSTGRES_USER: beemoo, POSTGRES_PASSWORD: ci-only}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U beemoo -d beemoo" --health-interval 2s
+          --health-timeout 3s --health-retries 15
+    defaults:
+      run: {working-directory: backend}
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_DB: beemoo
+      POSTGRES_USER: beemoo
+      POSTGRES_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: backend
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # lets GitHub prove to AWS which repository and branch this is
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 7200   # the very first run waits for AWS to create the database
+
+      - name: Clear a first attempt that didn't finish
+        run: |
+          status=$(aws cloudformation describe-stacks --stack-name "$STACK" \
+                   --query "Stacks[0].StackStatus" --output text 2>/dev/null || true)
+          if [ "$status" = "ROLLBACK_COMPLETE" ]; then
+            aws cloudformation delete-stack --stack-name "$STACK"
+            aws cloudformation wait stack-delete-complete --stack-name "$STACK"
+          fi
+
+      - name: AWS setup (created on the first run, kept up to date after)
+        run: |
+          aws cloudformation deploy --stack-name "$STACK" --template-file deploy/beemoo-aws.yaml \
+            --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset
+
+      - name: Read the setup's addresses
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK" \
+                    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          echo "REPO=$(out ImageRepositoryUri)" >> "$GITHUB_ENV"
+          echo "BUCKET=$(out MediaBucketName)" >> "$GITHUB_ENV"
+          echo "SIWA_SECRET=$(out AppleSignInKeySecretArn)" >> "$GITHUB_ENV"
+          echo "ALB=$(out LoadBalancerDns)" >> "$GITHUB_ENV"
+          echo "MEDIA=$(out MediaBaseUrl)" >> "$GITHUB_ENV"
+
+      - name: Sign in with Apple key (from the repository secret, if set)
+        env:
+          KEY: ${{ secrets.APPLE_SIWA_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "No APPLE_SIWA_PRIVATE_KEY secret: skipped."; exit 0; fi
+          current=$(aws secretsmanager get-secret-value --secret-id "$SIWA_SECRET" \
+                    --query SecretString --output text 2>/dev/null || true)
+          if [ "$current" != "$KEY" ]; then
+            aws secretsmanager put-secret-value --secret-id "$SIWA_SECRET" --secret-string "$KEY" >/dev/null
+            echo "Key stored."
+          else
+            echo "Key unchanged."
+          fi
+
+      - name: Sounds and pictures (new or changed files only)
+        run: |
+          aws s3 sync backend/media "s3://$BUCKET/" --size-only --only-show-errors \
+            --exclude ".DS_Store" --exclude "*/.DS_Store" --cache-control "public, max-age=86400"
+
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and upload the server image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile.prod
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.REPO }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Roll out this version (database changes run as it starts)
+        run: |
+          aws cloudformation deploy --stack-name "$STACK" --template-file deploy/beemoo-aws.yaml \
+            --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
+            --parameter-overrides ImageTag="${{ github.sha }}" DesiredCount=1
+
+      - name: Check it answers
+        run: |
+          for i in $(seq 1 18); do
+            if curl -fsS "https://$DOMAIN/healthz"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::warning::https://$DOMAIN/healthz didn't answer. If this is the first deploy, add in Cloudflare: CNAME api → $ALB (DNS only)."
+          echo "Load balancer check:"; curl -sk -H "Host: $DOMAIN" "https://$ALB/healthz" || true
+
+      - name: Summary
+        run: |
+          {
+            echo "### Deployed ${{ github.sha }}"
+            echo "- Server: https://$DOMAIN"
+            echo "- Media: $MEDIA"
+            echo "- Load balancer (Cloudflare CNAME target for \`api\`): $ALB"
+          } >> "$GITHUB_STEP_SUMMARY"

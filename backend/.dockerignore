@@ -8,3 +8,8 @@ media
 # Secrets (Sign in with Apple key): never baked into an image; mounted or injected at run time
 secrets/
 *.p8
+
+# Not for the AWS image either: local database files and collected static files (rebuilt in the image)
+db.sqlite3
+sqlite_export.json
+staticfiles/

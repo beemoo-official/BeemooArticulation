@@ -20,13 +20,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-%h8sb0-na-*vv*c5g@9+tc(e4jjjimehc@9hfxkpm03o_%6#z)'
+# Local development (compose.yaml) sets none of the DJANGO_* variables below and gets the
+# development defaults. AWS sets DJANGO_DEBUG=0 and the rest (see deploy/beemoo-aws.yaml).
+DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# SECURITY WARNING: keep the secret key used in production secret! On AWS it comes from
+# Secrets Manager; the one below is for local development only.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or (
+    'django-insecure-%h8sb0-na-*vv*c5g@9+tc(e4jjjimehc@9hfxkpm03o_%6#z)' if DEBUG else '')
+if not SECRET_KEY:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=0.')
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '*' if DEBUG else '').split(',')
+                 if h.strip()]
+CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h != '*']
 
 
 # Application definition
@@ -47,6 +55,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Answers the load balancer's health check before the host-name check (it uses the
+    # server's private IP as the host).
+    'beemoo.health.HealthCheckMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -57,7 +68,15 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-CORS_ALLOW_ALL_ORIGINS = True  # Dev only
+CORS_ALLOW_ALL_ORIGINS = DEBUG  # the iOS app doesn't need CORS; only local web tools did
+
+if not DEBUG:
+    # Behind AWS's load balancer, which ends HTTPS and says so in X-Forwarded-Proto.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Serves the admin's CSS/JS from the image (collected at build time).
+    MIDDLEWARE.insert(2, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
@@ -74,6 +93,9 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'auth': '10/minute',
     },
+    # Behind a load balancer every request comes from the balancer's address; this makes the
+    # rate limits use the parent's real address (from X-Forwarded-For) instead. 1 on AWS.
+    'NUM_PROXIES': int(os.environ['NUM_PROXIES']) if os.environ.get('NUM_PROXIES') else None,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -118,6 +140,8 @@ if os.environ.get('POSTGRES_HOST'):
             'PORT': os.environ.get('POSTGRES_PORT', '5432'),
             'CONN_MAX_AGE': 60,           # reuse connections between requests
             'CONN_HEALTH_CHECKS': True,   # drop a reused connection if the database restarted
+            # "require" on AWS (encrypted connection to RDS); local Docker has no TLS.
+            'OPTIONS': {'sslmode': os.environ.get('POSTGRES_SSLMODE', 'prefer')},
         }
     }
 else:
@@ -164,6 +188,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Sender for sign-in emails (the address is still to be decided: plan decision 2).
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <hello@beemoo.com>')
@@ -193,6 +218,8 @@ GOOGLE_CLIENT_IDS = [c.strip() for c in os.environ.get('GOOGLE_CLIENT_IDS', '').
 APPLE_TEAM_ID = os.environ.get('APPLE_TEAM_ID', 'HN3CBVDN9U')
 APPLE_SIWA_KEY_ID = os.environ.get('APPLE_SIWA_KEY_ID', '')
 APPLE_SIWA_PRIVATE_KEY_PATH = os.environ.get('APPLE_SIWA_PRIVATE_KEY_PATH', '')
+# Or the key itself (on AWS, injected from Secrets Manager so it's never in a file or the image).
+APPLE_SIWA_PRIVATE_KEY = os.environ.get('APPLE_SIWA_PRIVATE_KEY', '')
 
 APPLE_ONLINE_CHECKS = os.environ.get('APPLE_ONLINE_CHECKS', '0' if DEBUG else '1') == '1'
 
@@ -209,4 +236,13 @@ MAILERS = {
     'default': {
         'BACKEND': os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'),
     },
+}
+
+
+# Logs go to the console: `docker compose logs` locally, CloudWatch on AWS.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': os.environ.get('LOG_LEVEL', 'INFO')},
 }

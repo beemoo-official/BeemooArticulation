@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.utils import timezone
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -98,6 +99,14 @@ class AppleAccountTestCase(TestCase):
         c.credentials(HTTP_AUTHORIZATION=f"Token {token}")
         return c
 
+    def subscribe(self, token, original="2000000000000001", **extra):
+        """Records a subscription for this sign-in (the server keeps a family's data only with one)."""
+        from accounts.tests_purchases import signed_transaction
+        r = self.as_token(token).post("/api/v1/purchases/apple/",
+                                      {"signedTransaction": signed_transaction(original=original, **extra)},
+                                      format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+
 
 class SignInTests(AppleAccountTestCase):
     def test_first_time_creates_and_signs_in(self):
@@ -113,6 +122,7 @@ class SignInTests(AppleAccountTestCase):
 
     def test_new_phone_same_apple_account_gets_the_same_data(self):
         first = self.sign_in(FAKE.sign(), device="old iPhone").data["token"]
+        self.subscribe(first)
         self.as_token(first).post("/api/v1/children/", {"name": "Leo"}, format="json")
         again = self.sign_in(FAKE.sign(), device="new iPhone")
         self.assertEqual(again.status_code, 200, again.content)
@@ -124,11 +134,14 @@ class SignInTests(AppleAccountTestCase):
     def test_different_apple_accounts_never_see_each_other(self):
         a = self.sign_in(FAKE.sign("1111")).data["token"]
         b = self.sign_in(FAKE.sign("2222")).data["token"]
-        self.as_token(a).post("/api/v1/children/", {"name": "Leo"}, format="json")
+        self.subscribe(a)
+        self.subscribe(b, original="2000000000000002")
+        self.assertEqual(self.as_token(a).post("/api/v1/children/", {"name": "Leo"}, format="json").status_code, 201)
         self.assertEqual(self.as_token(b).get("/api/v1/children/").data, [])
 
     def test_children_import_works_for_an_apple_account(self):
         token = self.sign_in(FAKE.sign()).data["token"]
+        self.subscribe(token)
         body = {"child": {"clientId": str(uuid.uuid4()), "name": "Mia", "focusAreas": ["clear-speech"]},
                 "progress": [{"sound": "s", "highestUnlockedLevel": 2}], "trials": []}
         r = self.as_token(token).post("/api/v1/children/import/", body, format="json")
@@ -139,6 +152,57 @@ class SignInTests(AppleAccountTestCase):
             self.sign_in(FAKE.sign("3333", environment="Sandbox"))
             self.sign_in(FAKE.sign("3333", environment="Production", appAppleId=123456789))
         self.assertEqual(AppleAccount.objects.count(), 2)
+
+
+class StorageNeedsSubscriptionTests(AppleAccountTestCase):
+    """With no Beemoo account, the server keeps a family's data only while they have a subscription."""
+
+    def family(self):
+        return self.sign_in(FAKE.sign()).data["token"]
+
+    def child_body(self):
+        return {"child": {"clientId": str(uuid.uuid4()), "name": "Mia", "focusAreas": ["clear-speech"]},
+                "progress": [{"sound": "s", "highestUnlockedLevel": 2}], "trials": []}
+
+    def assertNeedsSubscription(self, r):
+        self.assertEqual((r.status_code, r.data.get("code")), (403, "subscription_required"), r.content)
+
+    def test_no_subscription_means_nothing_is_saved(self):
+        c = self.as_token(self.family())
+        self.assertNeedsSubscription(c.post("/api/v1/children/", {"name": "Leo"}, format="json"))
+        self.assertNeedsSubscription(c.post("/api/v1/children/import/", self.child_body(), format="json"))
+        from children.models import Child
+        self.assertFalse(Child.objects.exists())
+
+    def test_expired_or_refunded_subscription_stops_new_saves(self):
+        token = self.family()
+        self.subscribe(token, expires_in_days=-1)
+        self.assertNeedsSubscription(self.as_token(token).post("/api/v1/children/", {"name": "Leo"}, format="json"))
+        other = self.sign_in(FAKE.sign("8888")).data["token"]
+        import time
+        self.subscribe(other, original="2000000000000003", revocationDate=int(time.time() * 1000))
+        self.assertNeedsSubscription(self.as_token(other).post("/api/v1/children/", {"name": "Leo"}, format="json"))
+
+    def test_every_kind_of_save_is_checked_but_reading_and_deleting_still_work(self):
+        from accounts.models import AppleSubscription
+        token = self.family()
+        self.subscribe(token)
+        c = self.as_token(token)
+        kid = c.post("/api/v1/children/", {"name": "Leo"}, format="json").data
+        AppleSubscription.objects.update(expires_at=None, revoked_at=timezone.now())   # refunded since
+        self.assertNeedsSubscription(c.patch(f"/api/v1/children/{kid['id']}/", {"name": "Leon"}, format="json"))
+        self.assertNeedsSubscription(c.post(f"/api/v1/children/{kid['id']}/trials/", {"trials": []}, format="json"))
+        self.assertEqual([k["name"] for k in c.get("/api/v1/children/").data], ["Leo"])
+        self.assertEqual(c.get(f"/api/v1/children/{kid['id']}/progress/").status_code, 200)
+        self.assertEqual(c.delete(f"/api/v1/children/{kid['id']}/").status_code, 204)
+
+    def test_beemoo_accounts_save_without_a_subscription(self):
+        from django.contrib.auth import get_user_model
+        from accounts.models import AuthToken
+        mom = get_user_model().objects.create_user(username="mom@example.com", email="mom@example.com")
+        _, key = AuthToken.issue(mom)
+        r = self.as_token(key).post("/api/v1/children/", {"name": "Leo"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
 
 
 class RefusedProofTests(AppleAccountTestCase):

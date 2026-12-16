@@ -180,5 +180,62 @@ extension StubServerTests {
             _ = await s.verifyEmailCode(baseURL: base, email: "a@b.co", code: "123456")
             #expect(s.appleUserID == nil)
         }
+
+        // MARK: Purchase tag (Apple's appAccountToken)
+
+        static let tag = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
+
+        @Test func signInRemembersThePurchaseTagUntilSignOut() async {
+            StubServer.answer = { _ in (200, ["token": "t1", "account": ["type": "account", "email": "a@b.co",
+                                                                         "appAccountToken": Self.tag]]) }
+            let s = makeSession()
+            _ = await s.verifyEmailCode(baseURL: base, email: "a@b.co", code: "123456")
+            #expect(s.appAccountToken == UUID(uuidString: Self.tag))
+            #expect(makeSession().appAccountToken == UUID(uuidString: Self.tag))
+            let before = StubServer.requests.count
+            #expect(await s.purchaseTag(baseURL: base) == UUID(uuidString: Self.tag))
+            #expect(StubServer.requests.count == before)   // already known: no server call
+            StubServer.answer = { _ in (204, [String: Any]()) }
+            await s.signOut(baseURL: base)
+            #expect(s.appAccountToken == nil)
+            #expect(makeSession().appAccountToken == nil)
+        }
+
+        @Test func noAccountMeansNoPurchaseTag() async {
+            let s = makeSession()
+            #expect(await s.purchaseTag(baseURL: base) == nil)
+            #expect(StubServer.requests.isEmpty)
+            // The Apple-account sign-in (subscription families with no Beemoo account) has none either.
+            StubServer.answer = { _ in (201, ["token": "apple-token", "account": ["type": "appleAccount", "email": ""]]) }
+            _ = await s.signInWithAppleAccount(baseURL: base)
+            let before = StubServer.requests.count
+            #expect(await s.purchaseTag(baseURL: base) == nil)
+            #expect(StubServer.requests.count == before)
+        }
+
+        @Test func olderSignInAsksTheServerForTheTagOnce() async {
+            // Signed in before tags existed: the sign-in answer had none.
+            StubServer.answer = { _ in (200, ["token": "t1", "account": ["type": "account", "email": "a@b.co"]]) }
+            let s = makeSession()
+            _ = await s.verifyEmailCode(baseURL: base, email: "a@b.co", code: "123456")
+            #expect(s.appAccountToken == nil)
+            StubServer.answer = { _ in (200, ["type": "account", "email": "a@b.co", "appAccountToken": Self.tag]) }
+            #expect(await s.purchaseTag(baseURL: base) == UUID(uuidString: Self.tag))
+            let me = StubServer.requests.last!.request
+            #expect(me.url!.absoluteString == "http://server.test/api/v1/auth/me/")
+            #expect(me.value(forHTTPHeaderField: "Authorization") == "Token t1")
+            let count = StubServer.requests.count
+            #expect(await s.purchaseTag(baseURL: base) == UUID(uuidString: Self.tag))
+            #expect(StubServer.requests.count == count)
+            #expect(makeSession().appAccountToken == UUID(uuidString: Self.tag))
+        }
+
+        @Test func serverUnreachableMeansAnUntaggedPurchase() async {
+            StubServer.answer = { _ in (200, ["token": "t1", "account": ["type": "account", "email": "a@b.co"]]) }
+            let s = makeSession()
+            _ = await s.verifyEmailCode(baseURL: base, email: "a@b.co", code: "123456")
+            StubServer.answer = { _ in (500, [String: Any]()) }
+            #expect(await s.purchaseTag(baseURL: base) == nil)
+        }
     }
 }

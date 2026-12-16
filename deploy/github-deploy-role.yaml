@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Lets GitHub Actions deploy BEEMOO to this AWS account without stored keys: AWS trusts GitHub's
+  sign-in (OpenID Connect) for pushes to the main branch of beemoo-official/BeemooArticulation only.
+  Create this once (stack name: beemoo-github-deploy).
+
+Parameters:
+  GitHubRepo:
+    Type: String
+    Default: beemoo-official/BeemooArticulation
+  Branch:
+    Type: String
+    Default: main
+  CreateOidcProvider:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: "false if this account already has token.actions.githubusercontent.com as an identity provider."
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubOidc:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: beemoo-github-deploy
+      Description: GitHub Actions deploys of the BEEMOO backend (main branch only)
+      MaxSessionDuration: 7200
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - MakeProvider
+                - !Ref GitHubOidc
+                - !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/${Branch}
+      # The deploy creates networks, a database, a load balancer, containers and the roles they
+      # use, so it needs broad rights. Only this repository's main branch can use them.
+      ManagedPolicyArns: [arn:aws:iam::aws:policy/AdministratorAccess]
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt DeployRole.Arn

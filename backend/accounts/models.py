@@ -5,6 +5,7 @@ lowercased, is used as the username, so sign-in is by email.
 """
 import hashlib
 import secrets
+import uuid
 from datetime import timedelta
 
 from django.conf import settings
@@ -172,6 +173,11 @@ class AppleSubscription(models.Model):
     product_id = models.CharField(max_length=128)
     expires_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
+    # Apple is retrying a failed payment and the parent keeps access until then (billing grace period).
+    grace_expires_at = models.DateTimeField(null=True, blank=True)
+    # Apple's signedDate (ms) of the newest transaction applied, so a late, older one can't undo
+    # a refund (or a refund reversal).
+    status_signed_at = models.BigIntegerField(null=True, blank=True)
     app_transaction_id = models.CharField(max_length=64, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
@@ -182,10 +188,43 @@ class AppleSubscription(models.Model):
 
     @property
     def active(self) -> bool:
-        return self.revoked_at is None and (self.expires_at is None or self.expires_at > timezone.now())
+        if self.revoked_at is not None:
+            return False
+        if self.expires_at is None:
+            return True
+        now = timezone.now()
+        return self.expires_at > now or (self.grace_expires_at is not None and self.grace_expires_at > now)
 
     def __str__(self):
         return f"{self.product_id} ({self.environment}) – {self.user}"
+
+
+class AppAccountToken(models.Model):
+    """A Beemoo account's purchase tag: a random UUID the app hands to Apple with each purchase
+    (StoreKit's `appAccountToken`). Apple signs it into the transaction, so when a purchase reaches
+    the server we know which Beemoo account bought it. Only real accounts get one."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                related_name="app_account_token")
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def for_user(cls, user) -> "AppAccountToken":
+        return cls.objects.get_or_create(user=user)[0]
+
+    @classmethod
+    def owner_of(cls, value):
+        """The user whose tag this is, or None (missing, malformed or unknown)."""
+        try:
+            token = uuid.UUID(str(value))
+        except (ValueError, TypeError, AttributeError):
+            return None
+        row = cls.objects.select_related("user").filter(token=token).first()
+        return row.user if row else None
+
+    def __str__(self):
+        return f"{self.token} – {self.user}"
 
 
 class SignInIdentity(models.Model):

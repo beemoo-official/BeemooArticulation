@@ -4,7 +4,8 @@ import SwiftUI
 /// Blue curved header (close X, a short badge, Log In, Beemoo peeking over the edge), the
 /// "Premium Access Includes:" list appearing line by line, a big "Try It FREE!" button,
 /// a "Basic Access" box to skip, and Terms / Privacy / Restore Purchases at the bottom.
-/// "Try It FREE!" opens Apple's subscription sheet (monthly); the yearly plan is a link under it.
+/// "Try It FREE!" opens Apple's subscription sheet for the yearly plan (7 days free); the monthly
+/// plan (no trial) is a link under it.
 /// The price and renewal terms come from the App Store and are shown next to the button, as Apple
 /// requires.
 struct OnboardingOfferView: View {
@@ -17,6 +18,8 @@ struct OnboardingOfferView: View {
     var onLogIn: (() -> Void)? = nil
 
     @Environment(PurchaseService.self) private var purchases
+    /// Optional so the preview works without it.
+    @Environment(AppSync.self) private var sync: AppSync?
     @State private var busy = false
     /// A short line under the price after a failed, pending or empty restore.
     @State private var message: String?
@@ -60,7 +63,7 @@ struct OnboardingOfferView: View {
 
                     Spacer(minLength: compact ? 10 : 18)
 
-                    Button { buy(PurchaseService.monthlyID) } label: {
+                    Button { buy(PurchaseService.yearlyID) } label: {
                         ZStack {
                             Text(purchases.trialEligible ? "Try It FREE!" : "Start Premium")
                                 .opacity(busy ? 0 : 1)
@@ -205,21 +208,21 @@ struct OnboardingOfferView: View {
 
     // MARK: - Price and renewal terms
 
-    /// "7 days free, then $14.99/month. Cancel anytime." and the yearly plan as a link.
+    /// "7 days free, then $69.99/year. Cancel anytime." and the monthly plan as a link.
     private func priceTerms(compact: Bool) -> some View {
         VStack(spacing: 2) {
             if let message {
                 Text(message)
                     .foregroundStyle(Color(hex: "C62828"))
-            } else if let terms = purchases.termsLine(PurchaseService.monthlyID) {
+            } else if let terms = purchases.termsLine(PurchaseService.yearlyID) {
                 Text(terms)
                     .foregroundStyle(Color.bmNavy78)
             } else {
                 Text("Loading prices…")
                     .foregroundStyle(Color.bmNavy50)
             }
-            if let yearly = purchases.priceText(PurchaseService.yearlyID) {
-                Button("Best value: \(yearly)") { buy(PurchaseService.yearlyID) }
+            if let monthly = purchases.priceText(PurchaseService.monthlyID) {
+                Button("Or pay monthly: \(monthly)") { buy(PurchaseService.monthlyID) }
                     .foregroundStyle(Color.bmBlue)
                     .fontWeight(.bold)
                     .disabled(busy)
@@ -235,7 +238,9 @@ struct OnboardingOfferView: View {
         busy = true
         message = nil
         Task {
-            let outcome = await purchases.purchase(productID)
+            // Signed in to a Beemoo account: tag the purchase with it (see PurchaseService).
+            let tag = await sync?.purchaseTag()
+            let outcome = await purchases.purchase(productID, appAccountToken: tag)
             busy = false
             switch outcome {
             case .purchased(let signed): onSubscribed(signed)
