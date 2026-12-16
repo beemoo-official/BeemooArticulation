@@ -92,7 +92,7 @@ struct BeachMotionBackground: View {
         }
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(500 * attempt)) }
-            guard let (data, response) = try? await URLSession.shared.data(from: apiClient.mediaURL(for: path)),
+            guard let (data, response) = try? await MediaLog.fetch(apiClient.mediaURL(for: path)),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: data) else { continue }
             ImageCache.shared.store(image, for: path)

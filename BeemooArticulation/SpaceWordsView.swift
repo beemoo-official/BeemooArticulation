@@ -631,7 +631,7 @@ private struct ScrollingSpaceBackground: View {
         if let cached = ImageCache.shared.image(for: asset) { image = cached; return }
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(500 * attempt)) }
-            guard let (data, response) = try? await URLSession.shared.data(from: apiClient.mediaURL(for: asset)),
+            guard let (data, response) = try? await MediaLog.fetch(apiClient.mediaURL(for: asset)),
                   let http = response as? HTTPURLResponse, http.statusCode == 200,
                   let img = UIImage(data: data) else { continue }
             ImageCache.shared.store(img, for: asset)

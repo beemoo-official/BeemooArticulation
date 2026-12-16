@@ -239,7 +239,7 @@ final class CannonFireState {
 
     private func load(_ path: String, _ apiClient: APIClient) async -> UIImage? {
         if let cached = ImageCache.shared.image(for: path) { return cached }
-        guard let (data, resp) = try? await URLSession.shared.data(from: apiClient.mediaURL(for: path)),
+        guard let (data, resp) = try? await MediaLog.fetch(apiClient.mediaURL(for: path)),
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let img = UIImage(data: data) else { return nil }
         ImageCache.shared.store(img, for: path)

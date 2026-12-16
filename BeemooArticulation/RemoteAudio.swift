@@ -20,6 +20,7 @@ final class RemoteAudioPlayer {
         let localURL = cacheDir.appendingPathComponent(cacheKey)
 
         if FileManager.default.fileExists(atPath: localURL.path) {
+            MediaLog.cache(path)
             playLocal(localURL)
             return
         }
@@ -28,7 +29,7 @@ final class RemoteAudioPlayer {
         let remoteURL = apiClient.mediaURL(for: path)
         Task {
             do {
-                let (data, response) = try await URLSession.shared.data(from: remoteURL)
+                let (data, response) = try await MediaLog.fetch(remoteURL)
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
                 try data.write(to: localURL, options: .atomic)
                 await MainActor.run { playLocal(localURL) }

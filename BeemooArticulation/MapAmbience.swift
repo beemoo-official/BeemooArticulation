@@ -286,7 +286,7 @@ struct MapAmbienceView: View {
         if let cached = ImageCache.shared.image(for: path) { return cached }
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(500 * attempt)) }
-            guard let (data, response) = try? await URLSession.shared.data(from: url),
+            guard let (data, response) = try? await MediaLog.fetch(url),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: data) else { continue }
             ImageCache.shared.store(image, for: path)

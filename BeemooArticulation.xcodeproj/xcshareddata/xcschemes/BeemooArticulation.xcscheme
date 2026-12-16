@@ -75,6 +75,16 @@
             ReferencedContainer = "container:BeemooArticulation.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <CommandLineArguments>
+         <CommandLineArgument
+            argument = "-beemoo.server aws"
+            isEnabled = "YES">
+         </CommandLineArgument>
+         <CommandLineArgument
+            argument = ""
+            isEnabled = "NO">
+         </CommandLineArgument>
+      </CommandLineArguments>
       <StoreKitConfigurationFileReference
          identifier = "../../BeemooArticulation/Beemoo.storekit">
       </StoreKitConfigurationFileReference>

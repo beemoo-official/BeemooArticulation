@@ -71,7 +71,7 @@ final class DragToGoalPreloader {
             return cached
         }
         let url = apiClient.mediaURL(for: filename)
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
+        guard let (data, response) = try? await MediaLog.fetch(url),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
               let image = UIImage(data: data) else { return nil }
         ImageCache.shared.store(image, for: filename)

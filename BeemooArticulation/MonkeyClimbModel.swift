@@ -122,7 +122,7 @@ final class MonkeyClimbState {
     private func loadImage(_ path: String, from apiClient: APIClient) async -> UIImage? {
         if let cached = ImageCache.shared.image(for: path) { return cached }
         let url = apiClient.mediaURL(for: path)
-        guard let (data, resp) = try? await URLSession.shared.data(from: url),
+        guard let (data, resp) = try? await MediaLog.fetch(url),
               let http = resp as? HTTPURLResponse, http.statusCode == 200,
               let img = UIImage(data: data) else { return nil }
         ImageCache.shared.store(img, for: path)

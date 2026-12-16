@@ -151,8 +151,8 @@ final class BackgroundMusicPlayer {
             .appendingPathComponent("beemoo-music", isDirectory: true)
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
         let cached = cacheDir.appendingPathComponent(path.replacingOccurrences(of: "/", with: "_"))
-        if let data = try? Data(contentsOf: cached) { return data }
-        guard let (data, response) = try? await URLSession.shared.data(from: apiClient.mediaURL(for: path)),
+        if let data = try? Data(contentsOf: cached) { MediaLog.cache(path); return data }
+        guard let (data, response) = try? await MediaLog.fetch(apiClient.mediaURL(for: path)),
               let http = response as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty else { return nil }
         try? data.write(to: cached, options: .atomic)
         return data

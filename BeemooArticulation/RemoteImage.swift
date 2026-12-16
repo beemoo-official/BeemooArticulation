@@ -36,6 +36,7 @@ struct RemoteImage: View {
 
         // Check disk cache first
         if let cached = ImageCache.shared.image(for: filename) {
+            MediaLog.cache(filename)
             phase = .loaded(Image(uiImage: cached))
             return
         }
@@ -46,7 +47,7 @@ struct RemoteImage: View {
                 try? await Task.sleep(for: .milliseconds(500 * attempt))
             }
             do {
-                let (data, response) = try await URLSession.shared.data(from: url)
+                let (data, response) = try await MediaLog.fetch(url)
                 guard let httpResponse = response as? HTTPURLResponse,
                       httpResponse.statusCode == 200,
                       let uiImage = UIImage(data: data) else {

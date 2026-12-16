@@ -27,6 +27,7 @@ final class AssetPreloader {
                 group.addTask {
                     // Already cached?
                     if ImageCache.shared.image(for: path) != nil {
+                        MediaLog.cache(path)
                         return (path, true)
                     }
 
@@ -38,7 +39,7 @@ final class AssetPreloader {
                             try? await Task.sleep(for: .milliseconds(500 * attempt))
                         }
                         do {
-                            let (data, response) = try await URLSession.shared.data(from: url)
+                            let (data, response) = try await MediaLog.fetch(url)
                             guard let http = response as? HTTPURLResponse,
                                   http.statusCode == 200,
                                   let image = UIImage(data: data) else {

@@ -114,9 +114,9 @@ final class VoiceClipNarrationTrack: NSObject, NarrationTrack, AVAudioPlayerDele
             .appendingPathComponent("beemoo-voice", isDirectory: true)
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
         let cached = cacheDir.appendingPathComponent(path.replacingOccurrences(of: "/", with: "_"))
-        if let data = try? Data(contentsOf: cached) { return data }
+        if let data = try? Data(contentsOf: cached) { MediaLog.cache(path); return data }
         let url = apiClient.mediaURL(for: path)
-        guard let (data, response) = try? await URLSession.shared.data(from: url),
+        guard let (data, response) = try? await MediaLog.fetch(url),
               let http = response as? HTTPURLResponse, http.statusCode == 200, !data.isEmpty else { return nil }
         try? data.write(to: cached, options: .atomic)
         return data
