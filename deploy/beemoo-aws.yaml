@@ -149,6 +149,16 @@ Resources:
     Properties:
       Description: beemoo Django SECRET_KEY
       GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
+  FieldEncryptionKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: >-
+        beemoo key for encrypting what's stored for parents (Sign in with Apple refresh tokens).
+        Don't delete or change it: stored tokens can only be read with it (to replace it, put
+        "new,old" so both work while tokens are re-saved).
+      GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
   AppleSignInKey:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -298,6 +308,7 @@ Resources:
                 Resource:
                   - !Ref DjangoSecretKey
                   - !Ref AppleSignInKey
+                  - !Ref FieldEncryptionKey
                   - !GetAtt Database.MasterUserSecret.SecretArn
   TaskDefinition:
     Type: AWS::ECS::TaskDefinition
@@ -334,6 +345,7 @@ Resources:
             - {Name: DJANGO_SECRET_KEY, ValueFrom: !Ref DjangoSecretKey}
             - {Name: POSTGRES_PASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
             - {Name: APPLE_SIWA_PRIVATE_KEY, ValueFrom: !Ref AppleSignInKey}
+            - {Name: BEEMOO_FIELD_KEYS, ValueFrom: !Ref FieldEncryptionKey}
           LogConfiguration:
             LogDriver: awslogs
             Options:

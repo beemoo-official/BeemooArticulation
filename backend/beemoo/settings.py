@@ -235,6 +235,16 @@ APPLE_SIWA_PRIVATE_KEY_PATH = os.environ.get('APPLE_SIWA_PRIVATE_KEY_PATH', '')
 # Or the key itself (on AWS, injected from Secrets Manager so it's never in a file or the image).
 APPLE_SIWA_PRIVATE_KEY = os.environ.get('APPLE_SIWA_PRIVATE_KEY', '')
 
+# Keys for encrypting what we store for parents (Sign in with Apple refresh tokens), comma-separated:
+# the first encrypts, all decrypt (so a key can be replaced). On AWS from Secrets Manager. Locally,
+# a development key derived from SECRET_KEY.
+FIELD_ENCRYPTION_KEYS = [k.strip() for k in os.environ.get('BEEMOO_FIELD_KEYS', '').split(',') if k.strip()]
+if not FIELD_ENCRYPTION_KEYS:
+    if not DEBUG:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured('BEEMOO_FIELD_KEYS must be set when DJANGO_DEBUG=0.')
+    FIELD_ENCRYPTION_KEYS = ['local-development:' + SECRET_KEY]
+
 APPLE_ONLINE_CHECKS = os.environ.get('APPLE_ONLINE_CHECKS', '0' if DEBUG else '1') == '1'
 
 MEDIA_URL = '/media/'

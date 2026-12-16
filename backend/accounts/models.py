@@ -12,6 +12,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .encryption import EncryptedTextField
+
 
 class ParentProfile(models.Model):
     """What we may email a parent about, and on what basis."""
@@ -246,7 +248,8 @@ class SignInIdentity(models.Model):
     is_private_email = models.BooleanField(default=False)
     # Sign in with Apple only: Apple's refresh token, kept so it can be revoked when the parent
     # deletes their account (Apple requires it). Empty if the server key isn't set up.
-    apple_refresh_token = models.TextField(blank=True, default="")
+    # Encrypted in the database (accounts/encryption.py); plain text in Python.
+    apple_refresh_token = EncryptedTextField(blank=True, default="")
     created = models.DateTimeField(auto_now_add=True)
     last_used = models.DateTimeField(auto_now=True)
 

@@ -14,7 +14,8 @@ RUN pip install -r requirements.txt
 COPY . .
 
 # Admin CSS/JS, served by WhiteNoise. The key here is only for this build step.
-RUN DJANGO_DEBUG=0 DJANGO_SECRET_KEY=collectstatic-only DJANGO_ALLOWED_HOSTS=localhost \
+RUN DJANGO_DEBUG=0 DJANGO_SECRET_KEY=collectstatic-only BEEMOO_FIELD_KEYS=collectstatic-only \
+    DJANGO_ALLOWED_HOSTS=localhost \
     python manage.py collectstatic --noinput
 
 # Run as an ordinary user, not root.
