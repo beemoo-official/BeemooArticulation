@@ -351,7 +351,9 @@ Resources:
             - {Name: DJANGO_SECRET_KEY, ValueFrom: !Ref DjangoSecretKey}
             - {Name: POSTGRES_PASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
             - {Name: APPLE_SIWA_PRIVATE_KEY, ValueFrom: !Ref AppleSignInKey}
-            - {Name: EMAIL_HOST_PASSWORD, ValueFrom: beemoo/sendgrid-api-key}
+            # The Secrets Manager address (a bare name would be looked up in Parameter Store).
+            - Name: EMAIL_HOST_PASSWORD
+              ValueFrom: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:beemoo/sendgrid-api-key
             - {Name: BEEMOO_FIELD_KEYS, ValueFrom: !Ref FieldEncryptionKey}
           LogConfiguration:
             LogDriver: awslogs
