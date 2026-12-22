@@ -81,6 +81,31 @@ jobs:
             aws cloudformation wait stack-delete-complete --stack-name "$STACK"
           fi
 
+      # Before the AWS setup: the server refuses to start without working email, so the key must
+      # be in Secrets Manager before a server version that needs it is rolled out.
+      - name: SendGrid key (from the repository secret SENDGRID_API_KEY)
+        env:
+          KEY: ${{ secrets.SENDGRID_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Add the SendGrid API key as the repository secret SENDGRID_API_KEY (Settings → Secrets and variables → Actions). The server won't start without working email."
+            exit 1
+          fi
+          NAME=beemoo/sendgrid-api-key
+          if aws secretsmanager describe-secret --secret-id "$NAME" >/dev/null 2>&1; then
+            current=$(aws secretsmanager get-secret-value --secret-id "$NAME" --query SecretString --output text)
+            if [ "$current" != "$KEY" ]; then
+              aws secretsmanager put-secret-value --secret-id "$NAME" --secret-string "$KEY" >/dev/null
+              echo "Key updated."
+            else
+              echo "Key unchanged."
+            fi
+          else
+            aws secretsmanager create-secret --name "$NAME" --secret-string "$KEY" \
+              --description "beemoo SendGrid API key (Mail Send only), for sign-in emails" >/dev/null
+            echo "Key stored."
+          fi
+
       - name: AWS setup (created on the first run, kept up to date after)
         run: |
           aws cloudformation deploy --stack-name "$STACK" --template-file deploy/beemoo-aws.yaml \

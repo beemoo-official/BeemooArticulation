@@ -204,8 +204,9 @@ if os.environ.get('DJANGO_CACHE') == 'database':
         }
     }
 
-# Sender for sign-in emails (the address is still to be decided: plan decision 2).
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <hello@beemoo.com>')
+# Sender for sign-in emails. beemoo.com is verified in SendGrid, so it may send as this address;
+# replies go to the support@beemoo.com mailbox in Google Workspace.
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <support@beemoo.com>')
 # Where the "Sign in to Beemoo" button in the email points; the app will open it as a
 # Universal Link once beemoo.com is set up for that.
 BEEMOO_SIGNIN_LINK_BASE = os.environ.get('BEEMOO_SIGNIN_LINK_BASE', 'https://beemoo.com/app/sign-in')
@@ -254,13 +255,22 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-# Until SendGrid is set up (plan decision 2) emails are printed to the server log
-# (`docker compose logs -f backend`) instead of being sent.
-MAILERS = {
-    'default': {
-        'BACKEND': os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend'),
-    },
-}
+# Locally, emails are printed to the server log (`docker compose logs -f backend`) instead of
+# being sent. On AWS they go out through SendGrid's SMTP relay: EMAIL_BACKEND is the SMTP backend
+# and EMAIL_HOST_PASSWORD is the SendGrid API key (the username is always "apikey"). The server
+# won't start in production with an email backend that doesn't send (accounts/checks.py).
+EMAIL_BACKEND_PATH = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+_mailer = {'BACKEND': EMAIL_BACKEND_PATH}
+if EMAIL_BACKEND_PATH == 'django.core.mail.backends.smtp.EmailBackend':
+    _mailer['OPTIONS'] = {
+        'host': os.environ.get('EMAIL_HOST', 'smtp.sendgrid.net'),
+        'port': int(os.environ.get('EMAIL_PORT', '587')),
+        'username': os.environ.get('EMAIL_HOST_USER', 'apikey'),
+        'password': os.environ.get('EMAIL_HOST_PASSWORD', ''),
+        'use_tls': True,
+        'timeout': 10,
+    }
+MAILERS = {'default': _mailer}
 
 
 # Logs go to the console: `docker compose logs` locally, CloudWatch on AWS.

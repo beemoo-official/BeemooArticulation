@@ -47,6 +47,8 @@ struct AccountFlowView: View {
     @FocusState private var fieldFocused: Bool
     /// The random value for this Sign in with Apple attempt (Apple gets its SHA-256).
     @State private var appleNonce = ""
+    /// "Sign in again": the device's sign-in when this opened, put back if a different account signs in.
+    @State private var previousSignIn: BackendSession.SavedSignIn?
 
     /// The parent's region decides the marketing-email wording (US: notice; elsewhere: opt-out box).
     private let country = Locale.current.region?.identifier ?? ""
@@ -94,7 +96,10 @@ struct AccountFlowView: View {
         }
         .disabled(busy)
         // A parents' screen: always upright on iPhone, wherever it's opened from.
-        .onAppear { OrientationHelper.lockParentPortrait() }
+        .onAppear {
+            OrientationHelper.lockParentPortrait()
+            if case .confirmIdentity = mode, previousSignIn == nil { previousSignIn = appSync.session.savedSignIn }
+        }
     }
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -240,9 +245,7 @@ struct AccountFlowView: View {
                 baseURL: apiClient.baseURL, email: email.trimmingCharacters(in: .whitespaces), code: code)
             switch result {
             case .signedIn:
-                await appSync.afterAccountSignIn()
-                busy = false
-                onDone(true)
+                await finishSignIn()
             case .refused(let why), .failed(let why):
                 busy = false
                 code = ""
@@ -285,9 +288,7 @@ struct AccountFlowView: View {
                     authorizationCode: credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) })
                 switch result {
                 case .signedIn:
-                    await appSync.afterAccountSignIn()
-                    busy = false
-                    onDone(true)
+                    await finishSignIn()
                 case .refused(let why), .failed(let why):
                     busy = false
                     error = why
@@ -336,9 +337,7 @@ struct AccountFlowView: View {
                 country: country, marketingOptOut: !inUS && optOut)
             switch outcome {
             case .signedIn:
-                await appSync.afterAccountSignIn()
-                busy = false
-                onDone(true)
+                await finishSignIn()
             case .refused(let why), .failed(let why):
                 busy = false
                 error = why
@@ -376,6 +375,26 @@ struct AccountFlowView: View {
         var bytes = [UInt8](repeating: 0, count: 32)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Signed in. Normally that account is used from now on. "Sign in again" only checks it's the
+    /// same account: a different one is undone (the device stays as it was) and the parent is told.
+    private func finishSignIn() async {
+        if case .confirmIdentity = mode, let previous = previousSignIn {
+            let result = await appSync.confirmIdentity(previous: previous)
+            busy = false
+            if result == .sameAccount {
+                onDone(true)
+            } else {
+                code = ""
+                go(.choose)
+                error = "That's a different account. Sign in as \(previous.email.map(BackendSession.mask) ?? "before")."
+            }
+            return
+        }
+        await appSync.afterAccountSignIn()
+        busy = false
+        onDone(true)
     }
 
     private func go(_ next: Step) {

@@ -57,3 +57,50 @@ class SharedRateLimitTests(TestCase):
                                   format="json", REMOTE_ADDR="9.9.9.9").status_code for _ in range(12)]
         self.assertIn(429, codes)
         self.assertEqual(codes[:10].count(429), 0)
+
+
+class EmailMustReallySendTests(SimpleTestCase):
+    """On AWS the server must not start with an email backend that doesn't send (sign-in codes
+    would go to the server log instead of the parent)."""
+
+    def run_check(self):
+        from accounts.checks import email_really_sends
+        return [e.id for e in email_really_sends(None)]
+
+    @override_settings(DEBUG=False, MAILERS={"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}})
+    def test_console_email_stops_production(self):
+        self.assertEqual(self.run_check(), ["beemoo.E001"])
+
+    @override_settings(DEBUG=False, MAILERS={"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+                                                         "OPTIONS": {"password": "not-set"}}})
+    def test_sendgrid_without_its_key_stops_production(self):
+        self.assertEqual(self.run_check(), ["beemoo.E002"])
+
+    @override_settings(DEBUG=False, MAILERS={"default": {"BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+                                                         "OPTIONS": {"password": "SG.example"}}})
+    def test_sendgrid_with_a_key_is_fine(self):
+        self.assertEqual(self.run_check(), [])
+
+    @override_settings(DEBUG=True, MAILERS={"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}})
+    def test_local_development_keeps_the_console(self):
+        self.assertEqual(self.run_check(), [])
+
+    def test_settings_build_the_sendgrid_mailer(self):
+        import os
+        import importlib
+        import beemoo.settings as s
+        env = {"EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend", "EMAIL_HOST_PASSWORD": "SG.example"}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            importlib.reload(s)
+            opts = s.MAILERS["default"]["OPTIONS"]
+            self.assertEqual((opts["host"], opts["port"], opts["username"], opts["password"], opts["use_tls"]),
+                             ("smtp.sendgrid.net", 587, "apikey", "SG.example", True))
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            importlib.reload(s)

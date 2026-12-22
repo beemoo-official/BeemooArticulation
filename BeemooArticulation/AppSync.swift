@@ -190,7 +190,9 @@ final class AppSync {
     /// the pointer screen names it first. Run at launch and after Restore Purchases.
     /// `beforeShowing` runs just before the account screens appear (setup uses it to save the
     /// child first, in the same moment, so the home screen never flashes in between).
-    func runAccountCheck(beforeShowing: () -> Void = {}) async {
+    /// `onlyIfServerAnswers`: when the server can't be reached, leave things as they are (used when
+    /// the app comes back to the front; a child isn't locked out by a server outage).
+    func runAccountCheck(onlyIfServerAnswers: Bool = false, beforeShowing: () -> Void = {}) async {
         guard !session.isSignedIn, await Self.hasSubscription() else {
             accountCheck = nil
             return
@@ -199,7 +201,10 @@ final class AppSync {
         if let api = apiClient, let signed = signedTransactions().first {
             switch await session.subscriptionAccount(baseURL: api.baseURL, signedTransaction: signed) {
             case .account(let email): check = .pointer(maskedEmail: email)
-            case .noAccount, .failed: check = .createAccount
+            case .noAccount: check = .createAccount
+            case .failed:
+                if onlyIfServerAnswers { return }
+                check = .createAccount
             }
         } else {
             check = .createAccount
@@ -240,6 +245,23 @@ final class AppSync {
         service.resetUploadedCount()
         syncSoon()
         return restored
+    }
+
+    enum IdentityResult: Equatable {
+        case sameAccount
+        case differentAccount
+    }
+
+    /// After "Sign in again" (before Delete my account): the new sign-in must be the account the
+    /// device was signed in to. A different account is signed out again on the server and the
+    /// previous sign-in put back, so nothing on the device changes (no child swap, no upload).
+    func confirmIdentity(previous: BackendSession.SavedSignIn) async -> IdentityResult {
+        if session.isSameAccount(as: previous) { return .sameAccount }
+        if session.isSignedIn, let api = apiClient {
+            await session.signOut(baseURL: api.baseURL)
+        }
+        session.putBack(previous)
+        return .differentAccount
     }
 
     /// After a purchase (or a renewal arriving): have the server record the subscription for the
@@ -287,13 +309,30 @@ final class AppSync {
         return true
     }
 
-    /// The app came back to the front: fetch newer progress (at most every `pullInterval`
-    /// seconds), then send anything new from this device.
+    /// The app came back to the front (at most every `pullInterval` seconds): the same checks as at
+    /// launch. A signed-in device checks the sign-in is still good (the account may have been
+    /// deleted or signed out on another device), fetches newer progress and sends anything new.
+    /// With nobody signed in, the account check runs, so a paying phone asks for an account once
+    /// the server is back. Not during setup: setup runs the check itself after the purchase.
     func appBecameActive() async {
-        guard session.isSignedIn else { return }
         if let lastPull, Date().timeIntervalSince(lastPull) < Self.pullInterval { return }
-        await pullProgress()
-        syncSoon()
+        guard let api = apiClient else { return }
+        lastPull = Date()
+        if session.isSignedIn {
+            switch await session.refreshAccount(baseURL: api.baseURL) {
+            case .refreshed:
+                await pullProgress()
+                syncSoon()
+                return
+            case .unreachable:
+                return
+            case .signedOut:
+                service.resetUploadedCount()
+                status = "The server signed this device out"
+            }
+        }
+        guard profiles?.hasProfile == true, accountCheck == nil else { return }
+        await runAccountCheck(onlyIfServerAnswers: true)
     }
 
     /// Upload in the background (skipped if one is already running or nobody's signed in).

@@ -314,6 +314,47 @@ final class BackendSession {
         appAccountToken = nil
     }
 
+    // MARK: "Sign in again" (before Delete my account)
+
+    /// The device's sign-in, kept aside while "Sign in again" checks who the parent is.
+    struct SavedSignIn {
+        fileprivate let token: String
+        let email: String?
+        fileprivate let appleUserID: String?
+        let appAccountToken: UUID?
+        fileprivate let accountPremium: Bool
+    }
+
+    /// The current sign-in, to put back later if needed; nil when nobody is signed in.
+    var savedSignIn: SavedSignIn? {
+        token.map { SavedSignIn(token: $0, email: email, appleUserID: appleUserID,
+                                appAccountToken: appAccountToken, accountPremium: accountPremium) }
+    }
+
+    /// Whether the device is now signed in to the same account as `saved`. The purchase tag is
+    /// the account's own id; the email is only compared when a tag is missing.
+    func isSameAccount(as saved: SavedSignIn) -> Bool {
+        guard isSignedIn else { return false }
+        if let now = appAccountToken, let before = saved.appAccountToken { return now == before }
+        guard let now = email, let before = saved.email else { return false }
+        return now.caseInsensitiveCompare(before) == .orderedSame
+    }
+
+    /// Puts a kept sign-in back, replacing whatever is stored now.
+    func putBack(_ saved: SavedSignIn) {
+        keychain.save(saved.token)
+        defaults.removeObject(forKey: Self.accountTypeKey)
+        defaults.set(saved.email, forKey: Self.emailKey)
+        defaults.set(saved.appleUserID, forKey: Self.appleUserIDKey)
+        defaults.set(saved.appAccountToken?.uuidString, forKey: Self.appAccountTokenKey)
+        defaults.set(saved.accountPremium, forKey: Self.premiumKey)
+        token = saved.token
+        email = saved.email
+        appleUserID = saved.appleUserID
+        appAccountToken = saved.appAccountToken
+        accountPremium = saved.accountPremium
+    }
+
     /// The purchase tag to hand Apple, for a signed-in Beemoo account; nil otherwise (no account,
     /// or the server can't be reached — the purchase then goes ahead untagged, as before).
     /// Sign-ins made before tags existed ask the server once.

@@ -70,6 +70,25 @@ if [ -f "$SIWA_KEY_FILE" ]; then
     --secret-string "file://$SIWA_KEY_FILE" >/dev/null
 fi
 
+# 2b. SendGrid key for sign-in emails (from the Mac's secrets folder, like the Apple key). The
+# server refuses to start without working email, so stop here if AWS doesn't have the key yet.
+SENDGRID_FILE=backend/secrets/sendgrid-api-key
+SENDGRID_SECRET=beemoo/sendgrid-api-key
+if [ -f "$SENDGRID_FILE" ]; then
+  say "Storing the SendGrid key in Secrets Manager..."
+  KEY=$(tr -d '[:space:]' < "$SENDGRID_FILE")
+  if aws secretsmanager describe-secret --secret-id $SENDGRID_SECRET >/dev/null 2>&1; then
+    aws secretsmanager put-secret-value --secret-id $SENDGRID_SECRET --secret-string "$KEY" >/dev/null
+  else
+    aws secretsmanager create-secret --name $SENDGRID_SECRET --secret-string "$KEY" \
+      --description "beemoo SendGrid API key (Mail Send only), for sign-in emails" >/dev/null
+  fi
+  unset KEY
+elif ! aws secretsmanager describe-secret --secret-id $SENDGRID_SECRET >/dev/null 2>&1; then
+  echo "No SendGrid key yet: save it in $SENDGRID_FILE (one line) and run this again."
+  exit 1
+fi
+
 # 3. Sounds and pictures.
 say "Uploading sounds and pictures (only new or changed files)..."
 aws s3 sync backend/media "s3://$(output MediaBucketName)/" --only-show-errors \

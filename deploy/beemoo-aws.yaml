@@ -164,6 +164,9 @@ Resources:
     Properties:
       Description: beemoo Sign in with Apple .p8 key contents. Set by deploy.sh from backend/secrets/.
       SecretString: not-set
+  # The SendGrid API key (sign-in emails) is the secret "beemoo/sendgrid-api-key". It isn't made
+  # here: the deploy (GitHub workflow or deploy.sh) stores it before this template is applied, so
+  # the server never starts without it (it refuses to start without working email).
 
   # ---------------------------------------------------------------- Media (sounds and pictures)
   MediaBucket:
@@ -308,6 +311,7 @@ Resources:
                 Resource:
                   - !Ref DjangoSecretKey
                   - !Ref AppleSignInKey
+                  - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:beemoo/sendgrid-api-key-*
                   - !Ref FieldEncryptionKey
                   - !GetAtt Database.MasterUserSecret.SecretArn
   TaskDefinition:
@@ -341,10 +345,13 @@ Resources:
             - {Name: APPLE_ALLOWED_ENVIRONMENTS, Value: "Production,Sandbox"}
             - {Name: GUNICORN_WORKERS, Value: "3"}
             - {Name: DJANGO_CACHE, Value: database}
+            - {Name: EMAIL_BACKEND, Value: django.core.mail.backends.smtp.EmailBackend}
+            - {Name: DEFAULT_FROM_EMAIL, Value: "Beemoo <support@beemoo.com>"}
           Secrets:
             - {Name: DJANGO_SECRET_KEY, ValueFrom: !Ref DjangoSecretKey}
             - {Name: POSTGRES_PASSWORD, ValueFrom: !Sub "${Database.MasterUserSecret.SecretArn}:password::"}
             - {Name: APPLE_SIWA_PRIVATE_KEY, ValueFrom: !Ref AppleSignInKey}
+            - {Name: EMAIL_HOST_PASSWORD, ValueFrom: beemoo/sendgrid-api-key}
             - {Name: BEEMOO_FIELD_KEYS, ValueFrom: !Ref FieldEncryptionKey}
           LogConfiguration:
             LogDriver: awslogs

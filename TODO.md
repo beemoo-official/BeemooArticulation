@@ -12,11 +12,11 @@ Owner: **Anthony** = needs your decision, account or action · **Claude** = buil
 - Decided (Dec 15): games and the home screen are sideways; everything for parents (setup, sign-up/sign-in, paywall, grown-ups area, settings) is upright on iPhone, like ABCmouse's Parent Center. iPad rotates freely.
 
 - [ ] What stays free ("Basic Access") — sets the locked-content pop-up and the Basic box wording on the offer screen.
-- [ ] Sign-in email sending address (currently placeholder `hello@beemoo.com`) and a SendGrid account.
+- [x] Sign-in emails (Dec 22): SendGrid account; beemoo.com verified in SendGrid (DNS in Cloudflare); sender `Beemoo <support@beemoo.com>` (replies go to the Google Workspace mailbox). API key (Mail Send only) goes in the GitHub secret `SENDGRID_API_KEY`; the deploy stores it in AWS Secrets Manager as `beemoo/sendgrid-api-key`. The server won't start on AWS without working email.
 - [ ] CloudFront for media: ask AWS Support to verify the account, then deploy with `UseCdn=true` and point the app at the new media address.
 - [ ] Check Apple's notifications arrive (addresses are set, see Done): make a Sandbox purchase on the phone and look for `purchase-apple-notifications` in the server log (CloudWatch `/beemoo/server`). Apple's "send a test notification" needs an App Store Server API key (App Store Connect → Users and Access → Integrations → In-App Purchase); optional.
 - [ ] Write a Terms & Conditions page and publish it on beemoo.com (there is none yet). Then point the app's links at the live pages: the offer screen's Terms and Privacy links go to `beemoo.com/terms` and `beemoo.com/privacy`, which don't exist; the live privacy policy is https://www.beemoo.com/privacy-policy/. Also add the terms link to Google's consent screen (Google Auth Platform → Branding). Apple checks these links in review.
-- [ ] Once SendGrid is set up: register the sending domain/address with Apple (Sign in with Apple → email communication), so emails reach "Hide My Email" addresses.
+- [ ] Register the sending domain/address with Apple (Sign in with Apple → email communication), so emails reach "Hide My Email" addresses.
 - [ ] Launch countries (affects marketing-email rules and legal review).
 - [ ] Offer screen wording: the five benefit lines, the badge ("Speech practice / Ages 3–9 / made fun"), the Basic Access line, and the copyright holder name ("© 2026 Beemoo" is a placeholder).
 - [ ] Later: whether to add a US web checkout next to Apple in-app purchase (only alongside it, never instead — see Cal AI). Wait until Apple's link-out fee is settled by the courts.
@@ -47,6 +47,18 @@ Account model roadmap (agreed Dec 21, 2026; details in the plan doc, "Account an
 - [x] R11. Grown-ups → Account: Sign out saves first (if it can't: "Couldn't sign out right now. Check your connection."), then clears the child from the phone and runs the account check; the email is shown masked; "Delete my account" asks to sign in again when the server needs it, then carries on (only for the same account). 5 new tests; 63 app tests pass.
 - [x] R12. A signed-in device fetches the same child's S progress from the account at launch and when the app comes back to the front (at most every 30 s), keeping whichever is further along per level, then uploads. 6 new tests; 69 app tests pass.
 - [ ] R13–R14. Test suites, then a full Sandbox pass on the iPhone with a second device on the same Apple ID.
+
+Simulator edge-case run (Dec 22, 2026), findings to fix:
+
+- [x] F3 (important). Fixed Dec 22: setup no longer turns the app sideways when the account screens take over; checked on the iPhone 17e (sign out → pointer upright).
+- [x] F7 (important). Fixed Dec 22: a different account in "Sign in again" is signed out again on the server and the previous sign-in put back; the parent sees "That's a different account. Sign in as …". Tests in ConfirmIdentityAndReturnTests.
+- [x] F8. Fixed Dec 22: coming back to the front checks the sign-in (/auth/me), and with nobody signed in runs the account check (skipped during setup, and left alone if the server doesn't answer). Tests in ConfirmIdentityAndReturnTests.
+- [ ] F5 (gameplay, not accounts). S level 1 "Find the spot on the snake": tapping a spot fills it but doesn't count, only a heard "s" does; if a child taps every spot the screen can never finish. The prompt says "Tap it and say S."
+- [ ] F4 (decision). The Keychain sign-in survives deleting the app, so a reinstall signs straight back in and restores the child. Speech Blubs starts signed out. Proposed: forget a leftover sign-in on the first launch after install.
+- [ ] F1. Settings → Account shows a fixed "Subscription: Free" and a Sign out row that does nothing (the working one is Grown-ups → Account).
+- [ ] F2. Offer screen: the Restore error replaces the price/renewal line under Try It FREE; show it below the terms instead.
+- [ ] F6. Delete confirmation says "from this iPhone" on an iPad.
+- [ ] Note: nothing in the app is locked behind Premium yet, so "every device on the account is Premium" can't be seen until the free/locked content is decided.
 
 
 Order agreed Dec 14, 2026:
@@ -83,7 +95,7 @@ Order agreed Dec 14, 2026:
 - [x] Run database migrations as a deploy step (the AWS image runs `migrate` before starting).
 - [ ] Set `APPLE_APP_APPLE_ID` (the app's numeric id from App Store Connect, once the app record exists) — the server refuses App Store (Production) data without it.
 - [ ] Production must run with `DEBUG` off so `APPLE_ALLOWED_ENVIRONMENTS` drops "Xcode" (Xcode test data isn't signed by Apple) and `APPLE_ONLINE_CHECKS` is on.
-- [ ] SendGrid as the email backend (`EMAIL_BACKEND` env setting).
+- [x] SendGrid as the email backend on AWS (Dec 22; SMTP relay, settings in deploy/beemoo-aws.yaml).
 - [ ] Make the emailed sign-in link open the app (Universal Link: apple-app-site-association file on beemoo.com for `/app/sign-in`).
 
 ## Housekeeping (Anthony decides when)
@@ -91,7 +103,7 @@ Order agreed Dec 14, 2026:
 - [ ] Google: add the Beemoo logo to the consent screen (triggers Google verification).
 
 - [ ] AWS: make an everyday admin login with MFA instead of using the root login; check MFA is on for root.
-- [ ] AWS testing gaps: email sign-in codes are only printed to the server log (CloudWatch `/beemoo/server`) until SendGrid is set up; Xcode test purchases ("Xcode" environment) aren't accepted on AWS — use a Sandbox tester on the phone; leftover empty bucket `beemoo-media-621758430660` can be deleted.
+- [ ] AWS testing gaps: Xcode test purchases ("Xcode" environment) aren't accepted on AWS — use a Sandbox tester on the phone; leftover empty bucket `beemoo-media-621758430660` can be deleted.
 - [ ] Unused files kept on purpose: old home, tab bar and sound-picker files; `OnboardingProgressDots.swift` (dots removed Dec 14). Delete when you're ready.
 - [ ] Leftovers: `.sh_reuse_sheet.jpg` in the repo root; `backend/db.sqlite3` and `backend/sqlite_export.json` (old SQLite data, kept as backup after the move to Postgres).
 - [ ] SH-sound images were generated and delivered (`SH_images_cutouts_all.zip`) but not added to the app yet.

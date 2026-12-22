@@ -73,7 +73,9 @@ struct OnboardingFlow: View {
             }
         }
         .onAppear { OrientationHelper.lockParentPortrait() }
-        .onDisappear { OrientationHelper.restoreAppDefault() }
+        // Off to the games: sideways again. Not when the account screens take over (after the
+        // trial, or after signing out): they're upright, and this runs after they've appeared.
+        .onDisappear { if appSync.accountCheck == nil { OrientationHelper.restoreAppDefault() } }
     }
 
     private var push: AnyTransition {
