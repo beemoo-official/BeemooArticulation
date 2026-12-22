@@ -132,44 +132,17 @@ class EmailSignInCode(models.Model):
         return f"{self.email} ({'used' if self.used_at else 'open'})"
 
 
-class AppleAccount(models.Model):
-    """One Apple account using the app (Apple's appTransactionId), for families with no Beemoo
-    account. Its data belongs to `user`: a hidden user made for it (no email or password), or the
-    parent's real account once they link one (see the plan doc's linking rules)."""
-
-    environment = models.CharField(max_length=16)  # "Production", "Sandbox" or "Xcode"
-    app_transaction_id = models.CharField(max_length=64)
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="apple_account")
-    created = models.DateTimeField(auto_now_add=True)
-    last_seen = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        constraints = [models.UniqueConstraint(fields=["environment", "app_transaction_id"],
-                                               name="one_row_per_apple_account")]
-
-    HIDDEN_USER_PREFIX = "apple:"
-
-    @classmethod
-    def hidden_username(cls, environment: str, app_transaction_id: str) -> str:
-        return f"{cls.HIDDEN_USER_PREFIX}{environment.lower()}:{app_transaction_id}"[:150]
-
-    @property
-    def is_linked_to_real_account(self) -> bool:
-        return not self.user.username.startswith(self.HIDDEN_USER_PREFIX)
-
-    def __str__(self):
-        return f"{self.environment} {self.app_transaction_id}"
-
-
 class AppleSubscription(models.Model):
     """A Beemoo subscription bought through Apple, as last reported by a verified transaction.
 
     `original_transaction_id` stays the same through renewals and resubscribing in the same
-    subscription group, so it identifies the subscription. It belongs to one Beemoo user: the
-    hidden Apple-account user or a real account (one subscription, one account).
+    subscription group, so it identifies the subscription. Every Beemoo account that has used it
+    is linked to it (`SubscriptionLink`), and each of them is Premium while it's active (plan doc,
+    "Account and subscription model").
     """
 
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="apple_subscriptions")
+    accounts = models.ManyToManyField(settings.AUTH_USER_MODEL, through="SubscriptionLink",
+                                      related_name="apple_subscriptions")
     environment = models.CharField(max_length=16)
     original_transaction_id = models.CharField(max_length=64)
     product_id = models.CharField(max_length=128)
@@ -197,8 +170,36 @@ class AppleSubscription(models.Model):
         now = timezone.now()
         return self.expires_at > now or (self.grace_expires_at is not None and self.grace_expires_at > now)
 
+    def link(self, user) -> "SubscriptionLink":
+        """Links `user` to this subscription, or marks an existing link as just used."""
+        row, _ = SubscriptionLink.objects.update_or_create(subscription=self, user=user,
+                                                           defaults={"last_used": timezone.now()})
+        return row
+
+    def most_recent_account(self):
+        """The linked account used most recently, or None."""
+        row = self.links.select_related("user").order_by("-last_used", "-pk").first()
+        return row.user if row else None
+
     def __str__(self):
-        return f"{self.product_id} ({self.environment}) – {self.user}"
+        return f"{self.product_id} ({self.environment}) {self.original_transaction_id}"
+
+
+class SubscriptionLink(models.Model):
+    """One Beemoo account using one Apple subscription. `last_used` is when that account last
+    recorded the subscription from a device, so the app can point a parent to the account they
+    used most recently."""
+
+    subscription = models.ForeignKey(AppleSubscription, on_delete=models.CASCADE, related_name="links")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="subscription_links")
+    created = models.DateTimeField(auto_now_add=True)
+    last_used = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["subscription", "user"], name="one_link_per_account")]
+
+    def __str__(self):
+        return f"{self.user} – {self.subscription}"
 
 
 class AppAccountToken(models.Model):

@@ -31,8 +31,7 @@ extension StubServerTests {
 
         /// A signed-in phone with Leo, level 3 and two attempts.
         func setUp() async -> (AppSync, ProfileStore, SProgressStore, TrialLogger, UUID) {
-            let session = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session(),
-                                         appTransaction: { "signed.jws.value" })
+            let session = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session())
             StubServer.answer = { _ in (200, ["token": "t", "account": ["type": "account", "email": "a@b.co"]]) }
             _ = await session.verifyEmailCode(baseURL: URL(string: "http://server.test")!, email: "a@b.co", code: "123456")
             StubServer.requests = []
@@ -49,8 +48,7 @@ extension StubServerTests {
             return (sync, profiles, progress, attempts, leo.id)
         }
 
-        /// After a purchase the subscription is recorded before any upload: with no Beemoo account,
-        /// the server only keeps a family's data once it knows they subscribe.
+        /// After a purchase the subscription is recorded for the account before the child is uploaded.
         @Test func purchaseIsRecordedBeforeTheChildIsUploaded() async {
             let (sync, profiles, progress, attempts, _) = await setUp()
             defer { withExtendedLifetime((profiles, progress, attempts)) {} }  // AppSync holds these weakly
@@ -127,8 +125,7 @@ extension StubServerTests {
         }
 
         @Test func notSignedInDeletesFromThePhoneOnly() async {
-            let session = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session(),
-                                         appTransaction: { "signed.jws.value" })
+            let session = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session())
             let sync = AppSync(session: session,
                                service: SyncService(session: session, defaults: defaults, urlSession: StubServer.session()))
             let profiles = ProfileStore(defaults: defaults)
@@ -159,6 +156,64 @@ extension StubServerTests {
             #expect(profiles.profile == nil)
             #expect(progress.highestUnlockedLevel == 1)
             #expect(attempts.records().isEmpty)
+        }
+
+        @Test func deleteAccountAsksToSignInAgainWhenTheServerWantsIt() async {
+            let (sync, profiles, progress, attempts, _) = await setUp()
+            StubServer.answer = { _ in (403, ["detail": "Sign in again to delete your account.",
+                                              "code": "reauthentication_required"]) }
+            #expect(await sync.deleteAccount() == .needsSignIn)
+            #expect(sync.session.isSignedIn)
+            #expect(profiles.profile?.name == "Leo")
+            #expect(progress.highestUnlockedLevel == 3)
+            #expect(attempts.records().count == 2)
+        }
+
+        // MARK: Sign out (roadmap R11)
+
+        @Test func signOutSavesFirstThenClearsThePhone() async {
+            let (sync, profiles, progress, attempts, _) = await setUp()
+            UserDefaults.standard.set(false, forKey: AppSync.treatAsSubscribedKey)
+            StubServer.answer = { _ in (200, [String: Any]()) }
+            #expect(await sync.signOut() == .signedOut)
+            let paths = StubServer.requests.map { $0.request.url!.path }
+            let upload = paths.firstIndex { $0.hasSuffix("/children/import") }
+            let signOut = paths.firstIndex { $0.hasSuffix("/auth/signout") }
+            #expect(upload != nil && signOut != nil)
+            if let upload, let signOut { #expect(upload < signOut) }
+            #expect(!sync.session.isSignedIn)
+            #expect(profiles.profile == nil)
+            #expect(!profiles.childDeletedHere)
+            #expect(progress.highestUnlockedLevel == 1)
+            #expect(attempts.records().isEmpty)
+            #expect(sync.accountCheck == nil)   // free phone: back to "Hi! I'm Beemoo"
+        }
+
+        @Test func signOutThatCantSaveChangesNothing() async {
+            let (sync, profiles, progress, attempts, _) = await setUp()
+            StubServer.answer = { _ in (500, [String: Any]()) }
+            #expect(await sync.signOut() == .failed)
+            #expect(sync.session.isSignedIn)
+            #expect(profiles.profile?.name == "Leo")
+            #expect(progress.highestUnlockedLevel == 3)
+            #expect(attempts.records().count == 2)
+            #expect(!StubServer.requests.contains { $0.request.url!.path.hasSuffix("/auth/signout") })
+        }
+
+        @Test func signOutOnAPayingPhoneGoesToTheAccountCheck() async {
+            let (sync, profiles, progress, attempts, _) = await setUp()
+            defer { withExtendedLifetime((profiles, progress, attempts)) {} }  // AppSync holds these weakly
+            StubServer.answer = { _ in (200, [String: Any]()) }
+            UserDefaults.standard.set(true, forKey: AppSync.treatAsSubscribedKey)
+            #expect(await sync.signOut() == .signedOut)
+            UserDefaults.standard.set(false, forKey: AppSync.treatAsSubscribedKey)
+            #expect(sync.accountCheck == .createAccount)
+        }
+
+        @Test func emailIsMaskedLikeTheServerDoes() {
+            #expect(BackendSession.mask("mom@gmail.com") == "m•••@gmail.com")
+            #expect(BackendSession.mask("x7@privaterelay.appleid.com") == "x•••@privaterelay.appleid.com")
+            #expect(BackendSession.mask("not-an-email") == "not-an-email")
         }
 
         @Test func deleteAccountFailureKeepsEverything() async {

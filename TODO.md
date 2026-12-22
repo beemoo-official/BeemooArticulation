@@ -24,12 +24,30 @@ Owner: **Anthony** = needs your decision, account or action · **Claude** = buil
 
 ## Legal sign-off before launch (Lawyer)
 
-- [ ] Children's privacy (COPPA): storing a child's progress on our server under the parent's Apple-account ID with no parent email attached (families with a subscription but no Beemoo account).
+- [ ] Children's privacy (COPPA): storing a child's progress on our server under the parent's Apple-account ID with no parent email attached (families with a subscription but no Beemoo account). Goes away with roadmap R4 (every subscriber will have an account).
 - [ ] Marketing emails: US = notice on sign-up screen ("signing up agrees to emails"); everywhere else = same notice + opt-out box unticked by default (UK/EU "soft opt-in"). Confirm for each launch country — Germany is stricter in practice; Canada (CASL) has time limits on implied consent.
+- [ ] Privacy policy: after an account is deleted, an anonymous record of the App Store subscription is kept (Apple's transaction number, product and dates; no account, email or child data).
 - [ ] Privacy policy and terms: account belongs to the parent; only the child's first name (optional) and practice results are stored, no age; Apple-account-linked progress; how to delete data.
 - [ ] If a US web checkout is added later: confirm Apple's rules and fees at that time.
 
 ## Build work (Claude)
+
+Account model roadmap (agreed Dec 21, 2026; details in the plan doc, "Account and subscription model" and "Roadmap"):
+
+- [x] R1. One subscription, many accounts: link table, owners copied into it (migration 0010), Premium through any link. Deleting an account removes its links; the subscription record is kept with no account attached (decided Dec 21).
+- [x] R2. Purchase/restore links the subscription to the signed-in account (no more 409); a new purchase also links the account in its purchase tag. 160 server tests pass.
+- [x] R3. "Who uses this subscription" check: `POST /api/v1/purchases/apple/account/` with Apple's signed proof, no sign-in, rate-limited; answers the masked email of the most recently used account or null. 168 server tests pass.
+- [x] R4. Removed the no-account (Apple-account) storage: the two `apple-account/` endpoints, the "needs a subscription to save" rule, and the AppleAccount table; migration 0011 deletes the hidden users and their test data. Test helpers moved to `accounts/testing.py`. 144 server tests pass. Deploy the server only together with the app changes (R6–R7): the current app build still uses the removed sign-in.
+- [x] R5. Delete my account needs a sign-in from the last 5 minutes on that device (403 `reauthentication_required` otherwise; the app signs in again and retries — built in R11). 148 server tests pass.
+- [x] R6. App: no-account sign-in, Apple-ID linking and the "belongs to another account" result removed; at launch a signed-in phone refreshes its account from `/auth/me` (email, purchase tag, Premium) and forgets a sign-in the server dropped; old no-account sign-ins on test phones are cleared. 45 app tests pass on the iPhone 17e simulator.
+- [x] R7. Account check at launch: a paying Apple ID with nobody signed in sees only the account screens (pointer screen "You already have a Beemoo account" with Log in / Create a new account, or "Create your account" with no close button) until signed in. `AccountCheckView.swift` (with two Xcode previews), 7 new tests; 52 app tests pass on the iPhone 17e simulator.
+- [x] R8. Required account after the trial: setup's child is saved to the phone, then the account screens (R7) take over with no skip; the old optional "Keep progress safe" step and its "Not now" are gone. 54 app tests pass on the iPhone 17e simulator.
+- [x] R9. Restore Purchases (offer screen) saves setup's child, then goes through the account check like a new trial; "No Beemoo subscription found" keeps the parent on the offer screen. 54 app tests pass.
+- [x] R10. Logging in: the account's child replaces a different child on the phone (its levels and attempts are cleared, no merge); the same child is kept; an empty account gets the phone's child. 4 new tests; 58 app tests pass.
+- [x] R11. Grown-ups → Account: Sign out saves first (if it can't: "Couldn't sign out right now. Check your connection."), then clears the child from the phone and runs the account check; the email is shown masked; "Delete my account" asks to sign in again when the server needs it, then carries on (only for the same account). 5 new tests; 63 app tests pass.
+- [x] R12. A signed-in device fetches the same child's S progress from the account at launch and when the app comes back to the front (at most every 30 s), keeping whichever is further along per level, then uploads. 6 new tests; 69 app tests pass.
+- [ ] R13–R14. Test suites, then a full Sandbox pass on the iPhone with a second device on the same Apple ID.
+
 
 Order agreed Dec 14, 2026:
 

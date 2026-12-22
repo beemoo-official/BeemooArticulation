@@ -15,13 +15,17 @@ struct AccountFlowView: View {
     enum Mode: Identifiable {
         case logIn
         case createAccount
-        /// After the free trial starts: optional, with "Not now".
-        case afterTrial(childName: String?)
+        /// The account check: this Apple ID pays and nobody is signed in. Same as createAccount,
+        /// but there's no way to close it.
+        case required
+        /// Before "Delete my account": the server needs a sign-in made just now.
+        case confirmIdentity
         var id: String {
             switch self {
             case .logIn: "logIn"
             case .createAccount: "create"
-            case .afterTrial: "afterTrial"
+            case .required: "required"
+            case .confirmIdentity: "confirmIdentity"
             }
         }
     }
@@ -100,17 +104,16 @@ struct AccountFlowView: View {
     private var title: String {
         switch mode {
         case .logIn: "Log in"
-        case .createAccount: "Create your account"
-        case .afterTrial: "Keep progress safe"
+        case .createAccount, .required: "Create your account"
+        case .confirmIdentity: "Sign in again"
         }
     }
 
     private var subtitle: String {
         switch mode {
         case .logIn: "Use the email or account you signed up with."
-        case .createAccount: "Your child's progress is saved to it and comes back on any device."
-        case .afterTrial(let name):
-            "Create a free account so \(name ?? "your child")'s progress is safe if you change phones."
+        case .confirmIdentity: "To delete your account, sign in the same way as before."
+        case .createAccount, .required: "Your child's progress is saved to it and comes back on any device."
         }
     }
 
@@ -140,12 +143,6 @@ struct AccountFlowView: View {
             optionButton("Continue with Email", systemImage: "envelope") { go(.email) }
             errorLine
             legalNotice
-            if case .afterTrial = mode {
-                Button("Not now") { onDone(false) }
-                    .font(.nunito(16, weight: .extraBold))
-                    .foregroundStyle(Color.bmBlue)
-                    .frame(minHeight: BM.hitTarget)
-            }
         }
     }
 
@@ -390,7 +387,9 @@ struct AccountFlowView: View {
 
     @ViewBuilder
     private var topButton: some View {
-        if step == .choose {
+        if step == .choose, case .required = mode {
+            EmptyView()
+        } else if step == .choose {
             Button { onDone(false) } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 16, weight: .heavy))

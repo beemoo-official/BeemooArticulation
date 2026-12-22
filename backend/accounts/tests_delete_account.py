@@ -11,9 +11,9 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts import apple_siwa
-from accounts.models import (AppleAccount, AppleSubscription, AuthToken, EmailSignInCode, ParentProfile,
-                             SignInIdentity)
-from accounts.tests_linking import LinkHelpers
+from accounts.models import (AppleSubscription, AuthToken, EmailSignInCode, ParentProfile, SignInIdentity,
+                             SubscriptionLink)
+from accounts.testing import AccountTestCase
 from accounts.tests_sign_in_with_apple import APPLE_KEY, NONCE, apple_token
 from children.models import Child, SoundProgress, Trial
 
@@ -36,17 +36,15 @@ class FakeAppleResponse:
         return self._body
 
 
-class DeleteAccountTests(LinkHelpers):
-    """Reuses LinkTests' helpers (a subscription family, a real account, linking)."""
+class DeleteAccountTests(AccountTestCase):
 
     def delete(self, c, confirm=True):
         return c.post("/api/v1/auth/delete-account/", {"confirm": confirm}, format="json")
 
     def test_deletes_the_account_and_everything_under_it(self):
-        self.apple_family()
         mom, c = self.real_account()
         ParentProfile.objects.create(user=mom, country="US")
-        self.link(c)                                   # family's child, attempts, subscription → mom
+        self.subscribed_family(c)                      # subscription, child, progress, attempts
         AuthToken.issue(mom, "iPad")                   # signed in on a second device too
         EmailSignInCode.objects.create(email="mom@example.com", code_hash="x", salt="y", link_hash="z",
                                        expires_at=timezone.now())
@@ -57,8 +55,10 @@ class DeleteAccountTests(LinkHelpers):
         self.assertEqual(r.status_code, 204, r.content)
         self.assertFalse(User.objects.filter(pk=mom.pk).exists())
         for model in (Child, SoundProgress, Trial, AuthToken, ParentProfile, SignInIdentity,
-                      AppleAccount, AppleSubscription, EmailSignInCode):
+                      SubscriptionLink, EmailSignInCode):
             self.assertFalse(model.objects.exists(), model.__name__)
+        # The subscription record stays, with no account attached.
+        self.assertFalse(AppleSubscription.objects.filter(accounts__isnull=False).exists())
         self.assertEqual(c.get("/api/v1/auth/me/").status_code, 401)
 
     def test_other_families_are_untouched(self):
@@ -76,32 +76,18 @@ class DeleteAccountTests(LinkHelpers):
                                           format="json").status_code, 401)
         self.assertTrue(User.objects.filter(pk=mom.pk).exists())
 
-    def test_subscription_storage_has_no_account_to_delete(self):
-        token = self.apple_family()
-        r = self.delete(self.as_token(token))
-        self.assertEqual(r.status_code, 400)
-        self.assertEqual(r.data["code"], "not_an_account")
-        self.assertEqual(Trial.objects.count(), 2)
-
-    def test_subscriber_coming_back_starts_fresh_and_relinks(self):
-        """After deleting, the same Apple ID gets new, empty storage and its subscription back."""
-        self.apple_family()
-        mom, c = self.real_account()
-        self.link(c)
-        self.delete(c)
-        token = APIClient().post("/api/v1/auth/apple-account/", {"appTransaction": self.FAKE_SIGN("7001")},
-                                 format="json").data["token"]
-        fresh = self.as_token(token)
-        self.assertEqual(fresh.get("/api/v1/children/").data, [])
+    def test_subscriber_coming_back_starts_fresh_with_the_subscription(self):
+        """After deleting, a new account on the same Apple ID gets the subscription back, no data."""
         from accounts.tests_purchases import signed_transaction
+        mom, c = self.real_account()
+        self.subscribed_family(c)
+        self.delete(c)
+        _, fresh = self.real_account("mom.again@example.com")
+        self.assertEqual(fresh.get("/api/v1/children/").data, [])
         r = fresh.post("/api/v1/purchases/apple/", {"signedTransaction": signed_transaction()}, format="json")
-        self.assertIn(r.status_code, (200, 201), r.content)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.data["premium"]["active"])
         self.assertEqual(AppleSubscription.objects.count(), 1)
-
-    @staticmethod
-    def FAKE_SIGN(app_id):
-        from accounts.tests_apple_account import FAKE
-        return FAKE.sign(app_id)
 
     @WITH_KEY
     def test_sign_in_with_apple_is_revoked_with_apple(self):
@@ -127,7 +113,7 @@ class DeleteAccountTests(LinkHelpers):
 
 @override_settings(APPLE_BUNDLE_ID="beemoo.BeemooArticulation")
 @mock.patch("accounts.social._signing_key", lambda token, url: APPLE_KEY.public_key())
-class AppleRefreshTokenTests(LinkHelpers):
+class AppleRefreshTokenTests(AccountTestCase):
     def sign_in(self, code="c-one-time"):
         return APIClient().post("/api/v1/auth/apple/", {"identityToken": apple_token(), "nonce": NONCE,
                                                         "authorizationCode": code}, format="json")
@@ -161,3 +147,45 @@ class AppleRefreshTokenTests(LinkHelpers):
             r = self.sign_in()
         self.assertEqual(r.status_code, 201)
         self.assertEqual(SignInIdentity.objects.get().apple_refresh_token, "")
+
+
+class FreshSignInTests(AccountTestCase):
+    """Roadmap R5: deleting needs a sign-in made in the last 5 minutes."""
+
+    def delete(self, c):
+        return c.post("/api/v1/auth/delete-account/", {"confirm": True}, format="json")
+
+    def age_tokens(self, minutes):
+        from datetime import timedelta
+        AuthToken.objects.update(created=timezone.now() - timedelta(minutes=minutes))
+
+    def test_an_old_sign_in_is_asked_to_sign_in_again(self):
+        mom, c = self.real_account()
+        self.subscribed_family(c)
+        self.age_tokens(6)
+        r = self.delete(c)
+        self.assertEqual((r.status_code, r.data["code"]), (403, "reauthentication_required"))
+        self.assertTrue(User.objects.filter(pk=mom.pk).exists())
+        self.assertEqual(Child.objects.count(), 1)
+        self.assertEqual(Trial.objects.count(), 2)
+
+    def test_signing_in_again_then_deleting_works(self):
+        mom, c = self.real_account()
+        self.age_tokens(60 * 24)
+        self.assertEqual(self.delete(c).status_code, 403)
+        r = APIClient().post("/api/v1/auth/signin/", {"email": "mom@example.com", "password": "Sunny-Snake-42",
+                                                     "deviceName": "iPhone"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self.delete(self.as_token(r.data["token"])).status_code, 204)
+        self.assertFalse(User.objects.filter(pk=mom.pk).exists())
+
+    def test_just_inside_the_window_is_accepted(self):
+        mom, c = self.real_account()
+        self.age_tokens(4)
+        self.assertEqual(self.delete(c).status_code, 204)
+
+    def test_a_fresh_sign_in_on_another_device_doesnt_count_for_this_one(self):
+        mom, c = self.real_account()
+        self.age_tokens(30)
+        AuthToken.issue(mom, "iPad")          # fresh, but not this device's token
+        self.assertEqual(self.delete(c).status_code, 403)

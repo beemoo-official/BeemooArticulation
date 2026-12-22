@@ -4,11 +4,10 @@ import StoreKit
 
 /// Decides when the app talks to the server about the child, and does it quietly in the background.
 ///
-/// - At launch (once the server is found): a family with a subscription and no sign-in on this
-///   device signs in with their Apple account. If the phone has no child yet (a new phone or a
-///   reinstall) and the server has one, it's put back and setup is skipped.
-/// - When signed in: uploads at launch and after each S level.
-/// Families with no subscription and no Beemoo account stay on the phone only (plan doc).
+/// - Only a device signed in to a Beemoo account talks to the server about the child; families
+///   with no account keep progress on the phone (plan doc, "Account and subscription model").
+/// - At launch (once the server is found): a signed-in device checks the sign-in is still good,
+///   puts the child back if the phone has none, and uploads. Uploads also run after each S level.
 @Observable
 final class AppSync {
     /// The app's instance, for places outside the SwiftUI environment (the level runners).
@@ -20,6 +19,18 @@ final class AppSync {
     private(set) var status = "Not signed in"
     /// What the server last said about the subscription (Testing section).
     private(set) var subscriptionStatus = "Subscription not sent to the server yet"
+
+    /// What the account check asks for (plan doc rule 2): set when this phone's Apple ID pays and
+    /// nobody is signed in. While it's set, the app shows only the account screens.
+    enum AccountCheck: Equatable {
+        /// The subscription is already used by this account (masked): the pointer screen.
+        case pointer(maskedEmail: String)
+        /// No account uses it yet: create one (no skip).
+        case createAccount
+    }
+    private(set) var accountCheck: AccountCheck?
+    /// This phone's signed StoreKit transactions; replaced in tests.
+    @ObservationIgnored private let signedTransactions: () -> [String]
     @ObservationIgnored private var uploading = false
 
     @ObservationIgnored private weak var apiClient: APIClient?
@@ -33,10 +44,12 @@ final class AppSync {
     static let treatAsSubscribedKey = "beemoo.debug.treatAsSubscribed"
 
     /// `service` is for tests (a stand-in server and test-only settings); the app uses the default.
-    init(session: BackendSession = BackendSession(), service: SyncService? = nil) {
+    init(session: BackendSession = BackendSession(), service: SyncService? = nil,
+         signedTransactions: @escaping () -> [String] = { PurchaseService.current?.currentSignedTransactions ?? [] }) {
         self.session = session
         self.service = service ?? SyncService(session: session)
-        if session.isSignedIn { status = "Signed in (\(session.accountType ?? "account"))" }
+        self.signedTransactions = signedTransactions
+        if session.isSignedIn { status = "Signed in as \(session.email ?? "account")" }
     }
 
     func attach(apiClient: APIClient, profiles: ProfileStore, progress: SProgressStore, attempts: TrialLogger) {
@@ -63,6 +76,8 @@ final class AppSync {
 
     enum DeleteResult: Equatable {
         case deleted
+        /// "Delete my account" needs a fresh sign-in first; nothing was deleted.
+        case needsSignIn
         case failed(String)
     }
 
@@ -78,10 +93,6 @@ final class AppSync {
         guard !uploading else { return .failed("Beemoo is still saving. Try again in a moment.") }
         uploading = true
         defer { uploading = false }
-        // A subscription family not signed in yet (offline at launch): sign in so the server copy goes too.
-        if !session.isSignedIn, await Self.hasSubscription() {
-            _ = await session.signInWithAppleAccount(baseURL: api.baseURL)
-        }
         if session.isSignedIn, let child = profiles.profile {
             guard await session.deleteChild(baseURL: api.baseURL, clientId: child.id) else {
                 return .failed("Couldn't reach Beemoo's server, so nothing was deleted. Check the connection and try again.")
@@ -103,7 +114,11 @@ final class AppSync {
         guard !uploading else { return .failed("Beemoo is still saving. Try again in a moment.") }
         uploading = true
         defer { uploading = false }
-        if case .failed(let why) = await session.deleteAccount(baseURL: api.baseURL) { return .failed(why) }
+        switch await session.deleteAccount(baseURL: api.baseURL) {
+        case .failed(let why): return .failed(why)
+        case .needsSignIn: return .needsSignIn
+        case .deleted: break
+        }
         attempts.clearAll()
         progress.clearAll()
         service.resetUploadedCount()
@@ -145,10 +160,12 @@ final class AppSync {
     @discardableResult
     func onLaunch() async -> Bool {
         guard let api = apiClient, let profiles, let progress else { return false }
-        if !session.isSignedIn, await Self.hasSubscription() {
-            status = describe(await session.signInWithAppleAccount(baseURL: api.baseURL))
-        }
         guard session.isSignedIn else { return false }
+        if await session.refreshAccount(baseURL: api.baseURL) == .signedOut {
+            service.resetUploadedCount()
+            status = "The server signed this device out"
+            return false
+        }
 
         var restored = false
 // Not right after "Delete my child's data" on this phone: that empty phone isn't a new phone.
@@ -158,6 +175,8 @@ final class AppSync {
             status = "Put back \(child.name.isEmpty ? "the child" : child.name) from the server"
             restored = true
         }
+        // The same child played on another device: bring its newer progress here.
+        if !restored { await pullProgress() }
         // Make sure the server knows about the current subscription (e.g. if a past send failed).
         for signed in PurchaseService.current?.currentSignedTransactions ?? [] {
             noteSubscription(await session.recordApplePurchase(baseURL: api.baseURL, signedTransaction: signed))
@@ -166,25 +185,53 @@ final class AppSync {
         return restored
     }
 
-    /// Right after signing into a Beemoo account (email, Apple or Google): move anything kept under
-    /// the Apple account into it (subscription families), bring the child back if this phone has
-    /// none, and send this phone's data. Returns true if a child was put back from the server.
+    /// The account check (plan doc rule 2): whenever this phone's Apple ID pays and nobody is signed
+    /// in, the parent needs a Beemoo account before going on. If the subscription already has one,
+    /// the pointer screen names it first. Run at launch and after Restore Purchases.
+    /// `beforeShowing` runs just before the account screens appear (setup uses it to save the
+    /// child first, in the same moment, so the home screen never flashes in between).
+    func runAccountCheck(beforeShowing: () -> Void = {}) async {
+        guard !session.isSignedIn, await Self.hasSubscription() else {
+            accountCheck = nil
+            return
+        }
+        let check: AccountCheck
+        if let api = apiClient, let signed = signedTransactions().first {
+            switch await session.subscriptionAccount(baseURL: api.baseURL, signedTransaction: signed) {
+            case .account(let email): check = .pointer(maskedEmail: email)
+            case .noAccount, .failed: check = .createAccount
+            }
+        } else {
+            check = .createAccount
+        }
+        beforeShowing()
+        accountCheck = check
+    }
+
+    /// Right after signing into a Beemoo account (email, Apple or Google): if the account has a
+    /// child, it replaces this phone's child (unless it's the same one); link this Apple ID's
+    /// subscription to the account; send this phone's data. Returns true if a child was put back
+    /// from the server.
     @discardableResult
     func afterAccountSignIn() async -> Bool {
         guard let api = apiClient, let profiles, let progress else { return false }
         status = "Signed in as \(session.email ?? "account")"
-        if await Self.hasSubscription() {
-            switch await session.linkAppleAccount(baseURL: api.baseURL) {
-            case .linked(let moved): if moved { status = "Moved this Apple account's data into \(session.email ?? "the account")" }
-            case .linkedToAnotherAccount(let email): status = "This Apple account is linked to \(email)"
-            case .failed(let why): status = "Couldn't link the Apple account: \(why)"
+        accountCheck = nil
+        var restored = false
+        if let child = await service.savedChildren(baseURL: api.baseURL)?.first {
+            let sameChild = profiles.profile.map { $0.id.uuidString.caseInsensitiveCompare(child.clientId ?? "") == .orderedSame } ?? false
+            if !sameChild {
+                // The account's child replaces the phone's (plan doc, rule 6). No merge: the
+                // phone's child may be a sibling. Its levels and attempts go with it.
+                if profiles.hasProfile {
+                    attempts?.clearAll()
+                    progress.clearAll()
+                }
+                SyncService.restore(child, into: profiles, progress: progress)
+                restored = true
             }
         }
-        var restored = false
-        if !profiles.hasProfile, let child = await service.savedChildren(baseURL: api.baseURL)?.first {
-            SyncService.restore(child, into: profiles, progress: progress)
-            restored = true
-        }
+        // An account with no child yet gets this phone's child (the upload below).
         for signed in PurchaseService.current?.currentSignedTransactions ?? [] {
             noteSubscription(await session.recordApplePurchase(baseURL: api.baseURL, signedTransaction: signed))
         }
@@ -195,14 +242,11 @@ final class AppSync {
         return restored
     }
 
-    /// After a purchase (or a renewal arriving): sign in with the Apple account if needed, have the
-    /// server record the subscription, then send the child's data. The subscription goes first:
-    /// with no Beemoo account, the server only keeps a family's data once it knows they subscribe.
+    /// After a purchase (or a renewal arriving): have the server record the subscription for the
+    /// signed-in account, then send the child's data. With nobody signed in, nothing is sent: the
+    /// subscription is recorded when the parent signs in (`afterAccountSignIn`).
     func recordPurchase(signedTransaction: String) async {
         guard let api = apiClient else { return }
-        if !session.isSignedIn {
-            status = describe(await session.signInWithAppleAccount(baseURL: api.baseURL))
-        }
         guard session.isSignedIn else { return }
         noteSubscription(await session.recordApplePurchase(baseURL: api.baseURL, signedTransaction: signedTransaction))
         await syncNow()
@@ -213,11 +257,43 @@ final class AppSync {
         switch result {
         case .recorded(let active):
             subscriptionStatus = "Server: subscription \(active ? "active" : "recorded, not active") (\(time))"
-        case .linkedElsewhere(let email):
-            subscriptionStatus = "Server: subscription belongs to another account\(email.map { " (\($0))" } ?? "")"
         case .failed(let why):
             subscriptionStatus = "Server couldn't record the subscription: \(why)"
         }
+    }
+
+    // MARK: Keeping devices in step (plan doc, rule 10)
+
+    /// When progress was last fetched, so coming back to the app often doesn't ask every time.
+    @ObservationIgnored private var lastPull: Date?
+    /// Coming back to the app within this long doesn't fetch again.
+    static let pullInterval: TimeInterval = 30
+
+    /// Fetches this child's progress from the account and keeps whichever is further along, per
+    /// level (so a level unlocked on the iPad opens on the iPhone too; nothing goes backwards).
+    /// Only the same child counts. Returns true if the server was asked.
+    @discardableResult
+    func pullProgress() async -> Bool {
+        guard let api = apiClient, let profiles, let progress, session.isSignedIn,
+              let child = profiles.profile,
+              let saved = await service.savedChildren(baseURL: api.baseURL) else { return false }
+        lastPull = Date()
+        guard let mine = saved.first(where: {
+            $0.clientId?.caseInsensitiveCompare(child.id.uuidString) == .orderedSame
+        }), let s = mine.progress.first(where: { $0.sound == "s" }) else { return true }
+        progress.mergeRestored(highestUnlockedLevel: s.highestUnlockedLevel,
+                               levelAccuracy: s.levelAccuracy.intKeyed,
+                               levelTrialCounts: s.levelTrialCounts.intKeyed)
+        return true
+    }
+
+    /// The app came back to the front: fetch newer progress (at most every `pullInterval`
+    /// seconds), then send anything new from this device.
+    func appBecameActive() async {
+        guard session.isSignedIn else { return }
+        if let lastPull, Date().timeIntervalSince(lastPull) < Self.pullInterval { return }
+        await pullProgress()
+        syncSoon()
     }
 
     /// Upload in the background (skipped if one is already running or nobody's signed in).
@@ -243,18 +319,35 @@ final class AppSync {
         return result
     }
 
-    func signOut() async {
-        guard let api = apiClient else { return }
-        await session.signOut(baseURL: api.baseURL)
-        service.resetUploadedCount()
-        status = "Not signed in"
+    enum SignOutResult: Equatable {
+        case signedOut
+        /// Progress not yet saved couldn't be sent, so nothing changed.
+        case failed
     }
 
-    private func describe(_ r: BackendSession.AppleAccountResult) -> String {
-        switch r {
-        case .signedIn(let created): return created ? "Signed in with Apple account (new)" : "Signed in with Apple account"
-        case .linkedToAccount(let email): return "Apple account is linked to \(email); sign in to it"
-        case .failed(let why): return "Apple-account sign-in failed: \(why)"
+    /// Grown-ups → Sign out (plan doc, rule 8): send anything not yet saved, then sign out and
+    /// clear the child from this phone. A paying phone then goes to the account check; a free one
+    /// to "Hi! I'm Beemoo". If the unsaved progress can't be sent, nothing changes.
+    @discardableResult
+    func signOut() async -> SignOutResult {
+        guard let api = apiClient else { return .failed }
+        // Let an upload that's already running finish first.
+        for _ in 0..<150 where uploading { try? await Task.sleep(for: .milliseconds(200)) }
+        if session.isSignedIn {
+            switch await syncNow() {
+            case .uploaded, .noProfile, .notSignedIn, .signedOut: break
+            case .failed: return .failed
+            }
         }
+        uploading = true
+        await session.signOut(baseURL: api.baseURL)
+        attempts?.clearAll()
+        progress?.clearAll()
+        profiles?.reset()
+        service.resetUploadedCount()
+        uploading = false
+        status = "Not signed in"
+        await runAccountCheck()
+        return .signedOut
     }
 }

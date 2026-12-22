@@ -1,10 +1,7 @@
-"""Checking Apple's signed proof of which Apple account is using the app.
+"""Checking Apple's signed proof of App Store purchases and server notifications.
 
-The app reads StoreKit's `AppTransaction` (signed by the App Store) and sends it as-is. Its
-`appTransactionId` is one per Apple account per app: the same after reinstalling on any device,
-whether or not the parent ever buys anything. We file a subscription family's data under it so it
-comes back on a new phone without a Beemoo account (see the plan doc, "Accounts and where progress
-is kept").
+The app sends StoreKit's signed transactions as-is (a purchase, renewal or restore), and Apple
+sends App Store Server Notifications. Nothing in them is trusted until the signature is checked.
 
 Signature checking uses Apple's own App Store Server Library against Apple Root CA - G3
 (`accounts/apple/AppleRootCA-G3.cer`, downloaded from apple.com/certificateauthority).
@@ -13,9 +10,6 @@ from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
-
-# Apple's library (and PyJWT) are imported inside verify_app_transaction, so the rest of the
-# server keeps running even before `docker compose up -d --build` has installed them.
 
 ROOT_CERT_DIR = Path(__file__).resolve().parent / "apple"
 
@@ -74,20 +68,6 @@ def _verifier_for(env_name):
         bundle_id=settings.APPLE_BUNDLE_ID,
         app_apple_id=settings.APPLE_APP_APPLE_ID or None,
     )
-
-
-def verify_app_transaction(signed: str) -> tuple[str, str]:
-    """Returns (environment, appTransactionId) from a signed AppTransaction, or raises."""
-    from appstoreserverlibrary.signed_data_verifier import VerificationException
-
-    env_name, verifier = _verifier(signed, "receiptType")
-    try:
-        decoded = verifier.verify_and_decode_app_transaction(signed)
-    except VerificationException as e:
-        raise AppleProofError(f"verification_failed:{e.status.name}")
-    if not decoded.appTransactionId:
-        raise AppleProofError("no_app_transaction_id")
-    return env_name, str(decoded.appTransactionId)
 
 
 def verify_signed_transaction(signed: str):

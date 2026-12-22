@@ -1,7 +1,8 @@
+import BeemooWelcome
 import SwiftUI
 
 /// Last onboarding screen: the free-trial offer, laid out after ABCmouse's post-setup paywall.
-/// Blue curved header (close X, a short badge, Log In, Beemoo peeking over the edge), the
+/// Blue curved header (close X, a short badge, Log In, Beemoo hovering over the edge), the
 /// "Premium Access Includes:" list appearing line by line, a big "Try It FREE!" button,
 /// a "Basic Access" box to skip, and Terms / Privacy / Restore Purchases at the bottom.
 /// "Try It FREE!" opens Apple's subscription sheet for the yearly plan (7 days free); the monthly
@@ -36,17 +37,15 @@ struct OnboardingOfferView: View {
     static let termsURL = URL(string: "https://beemoo.com/terms")!
     static let privacyURL = URL(string: "https://beemoo.com/privacy")!
 
-    @State private var mascotUp = false
     @State private var shownBenefits = 0
 
     var body: some View {
         GeometryReader { geo in
             let wide = geo.size.width > 600
             let compact = geo.size.height < 700
-            let headerHeight = wide ? 280 : (compact ? 176 : 204)
-
-            VStack(spacing: 0) {
-                header(height: CGFloat(headerHeight), topInset: geo.safeAreaInsets.top, wide: wide)
+            let viewportHeight = geo.size.height + geo.safeAreaInsets.top
+            let offer = VStack(spacing: 0) {
+                header(topInset: geo.safeAreaInsets.top, wide: wide, compact: compact)
 
                 VStack(spacing: 0) {
                     // Two lines stacked tightly (Baloo 2's built-in line height is very tall).
@@ -87,10 +86,22 @@ struct OnboardingOfferView: View {
                         .padding(.top, compact ? 8 : 10)
                         .padding(.bottom, compact ? 6 : 10)
                 }
-                .padding(.horizontal, 28)
+                .padding(.horizontal, compact ? 16 : 28)
                 .frame(maxWidth: wide ? 480 : .infinity)
             }
-            .frame(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top, alignment: .top)
+
+            // Preserve the flight area without pushing the footer off short screens.
+            Group {
+                if compact {
+                    ScrollView {
+                        offer.frame(minHeight: viewportHeight)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                } else {
+                    offer
+                }
+            }
+            .frame(width: geo.size.width, height: viewportHeight, alignment: .top)
             .offset(y: -geo.safeAreaInsets.top)
         }
         .background(Color.bmCream.ignoresSafeArea())
@@ -99,7 +110,10 @@ struct OnboardingOfferView: View {
 
     // MARK: - Header
 
-    private func header(height: CGFloat, topInset: CGFloat, wide: Bool) -> some View {
+    private func header(topInset: CGFloat, wide: Bool, compact: Bool) -> some View {
+        let height: CGFloat = wide ? 280 : (compact ? 176 : 204)
+        let captionSize: CGFloat = wide ? 24 : (compact ? 15 : 18)
+        let overhang: CGFloat = wide ? 30 : (compact ? 18 : 24)
         let total = height + topInset
         return ZStack(alignment: .topLeading) {
             OfferHeaderShape()
@@ -134,11 +148,11 @@ struct OnboardingOfferView: View {
 
                 VStack(spacing: -6) {
                     Text("Speech practice")
-                        .font(.baloo2(wide ? 24 : 18))
+                        .font(.baloo2(captionSize))
                     Text("Ages 3–9")
-                        .font(.baloo2(wide ? 52 : 40))
+                        .font(.baloo2(wide ? 52 : (compact ? 33 : 40)))
                     Text("made fun")
-                        .font(.baloo2(wide ? 24 : 18))
+                        .font(.baloo2(captionSize))
                 }
                 .foregroundStyle(.white)
                 .shadow(color: Color.bmNavy.opacity(0.35), radius: 0, x: 0, y: 2)
@@ -163,23 +177,14 @@ struct OnboardingOfferView: View {
             }
             .padding(.top, topInset + 8)
             .padding(.trailing, 18)
-
-            // Beemoo peeks up over the bottom edge of the header.
-            HStack {
-                Spacer()
-                Image("beemoo_fly")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: wide ? 220 : 140)
-                    .offset(y: mascotUp ? 0 : 70)
-                    .opacity(mascotUp ? 1 : 0)
-                    .accessibilityHidden(true)
-            }
-            .padding(.trailing, wide ? 120 : 28)
-            .frame(height: total, alignment: .bottom)
-            .offset(y: wide ? 24 : 14)
         }
         .frame(height: total)
+        .overlay(alignment: .bottomTrailing) {
+            // Keep the flight path below Log In and the hooves just over the curve.
+            BeemooHover(flyIn: true)
+                .frame(width: wide ? 440 : height - 8, height: height + overhang - (wide ? 56 : 50))
+                .offset(y: overhang)
+        }
         .zIndex(1)
     }
 
@@ -308,9 +313,8 @@ struct OnboardingOfferView: View {
 
     // MARK: - Entrance
 
-    /// Beemoo pops up, then the list appears one line at a time (as on ABCmouse).
+    /// The list appears line by line while Beemoo flies in.
     private func animateIn() {
-        withAnimation(.spring(duration: 0.6, bounce: 0.4).delay(0.15)) { mascotUp = true }
         for i in 1...Self.benefits.count {
             withAnimation(.easeOut(duration: 0.3).delay(0.35 + Double(i) * 0.12)) { shownBenefits = i }
         }

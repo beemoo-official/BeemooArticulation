@@ -1,8 +1,8 @@
 import StoreKit
 import SwiftUI
 
-/// Grown-ups → Account. Signed in: the email and "Sign out". Not signed in: "Log in" and
-/// "Create account" (optional — the app works the same without one).
+/// Grown-ups → Account. Signed in: the email (masked) and "Sign out". Not signed in: "Log in" and
+/// "Create account" (optional for free families; subscribers are asked for one by the account check).
 struct AccountView: View {
     @Environment(AppSync.self) private var appSync
     @State private var accountMode: AccountFlowView.Mode?
@@ -14,6 +14,9 @@ struct AccountView: View {
     @State private var showManageSubscription = false
     @State private var deleting = false
     @State private var deleteError: String?
+    @State private var signOutError: String?
+    /// The account being deleted, while the parent signs in again to confirm.
+    @State private var deletingEmail: String?
 
     var body: some View {
         ScrollView {
@@ -24,7 +27,7 @@ struct AccountView: View {
                             Text("Signed in as")
                                 .font(.nunito(13))
                                 .foregroundStyle(Color.bmNavy62)
-                            Text(appSync.session.email ?? "your account")
+                            Text(appSync.session.maskedEmail ?? "your account")
                                 .font(.baloo2(18))
                                 .foregroundStyle(Color.bmNavy)
                             Text("Progress is saved to this account and comes back on any device you sign in on.")
@@ -35,8 +38,11 @@ struct AccountView: View {
                     }
                     Button {
                         signingOut = true
+                        signOutError = nil
                         Task {
-                            await appSync.signOut()
+                            if await appSync.signOut() == .failed {
+                                signOutError = "Couldn't sign out right now. Check your connection."
+                            }
                             signingOut = false
                         }
                     } label: {
@@ -45,10 +51,13 @@ struct AccountView: View {
                             .foregroundStyle(Color(hex: "C62828"))
                             .frame(maxWidth: .infinity, minHeight: BM.hitTarget)
                     }
-                    .disabled(signingOut)
-                    Text("Signing out keeps everything on this iPhone; it just stops saving to the account.")
-                        .font(.nunito(12))
-                        .foregroundStyle(Color.bmNavy50)
+                    .disabled(signingOut || deleting)
+                    if let signOutError {
+                        Text(signOutError)
+                            .font(.nunito(13, weight: .bold))
+                            .foregroundStyle(Color(hex: "C62828"))
+                            .frame(maxWidth: .infinity)
+                    }
 
                     Button { startDelete() } label: {
                         HStack(spacing: 8) {
@@ -95,7 +104,10 @@ struct AccountView: View {
         .background(Color.bmCream)
         .navigationTitle("Account")
         .fullScreenCover(item: $accountMode) { mode in
-            AccountFlowView(mode: mode) { _ in accountMode = nil }
+            AccountFlowView(mode: mode) { signedIn in
+                accountMode = nil
+                if case .confirmIdentity = mode { confirmedIdentity(signedIn: signedIn) }
+            }
         }
         .alert("Your subscription won't stop", isPresented: $showSubscriptionStep) {
             Button("Manage subscription") { showManageSubscription = true }
@@ -136,9 +148,27 @@ struct AccountView: View {
         Task {
             let result = await appSync.deleteAccount()
             deleting = false
-            // On success the app is signed out and back at setup by itself.
-            if case .failed(let why) = result { deleteError = why }
+            switch result {
+            case .deleted: break   // signed out and back at the start by itself
+            case .failed(let why): deleteError = why
+            case .needsSignIn:
+                // The server wants a sign-in made just now (deleting can't be undone).
+                deletingEmail = appSync.session.email
+                accountMode = .confirmIdentity
+            }
         }
+    }
+
+    /// Back from "Sign in again": carry on deleting, but only the same account.
+    private func confirmedIdentity(signedIn: Bool) {
+        let expected = deletingEmail
+        deletingEmail = nil
+        guard signedIn else { return }   // closed: nothing deleted
+        guard let expected, appSync.session.email?.caseInsensitiveCompare(expected) == .orderedSame else {
+            deleteError = "That's a different account, so nothing was deleted."
+            return
+        }
+        deleteAccount()
     }
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Sends the child's profile, level progress and practice attempts to the server, and brings them
-/// back on a new phone. Used only when the device is signed in (Beemoo account or Apple account).
+/// back on a new phone. Used only when the device is signed in to a Beemoo account.
 ///
 /// Upload uses the server's import endpoint, which is safe to send twice: the child is matched by
 /// the profile's id, progress merges (further-along wins), and each attempt by its own id. Only
@@ -186,6 +186,7 @@ private extension Dictionary where Key == Int {
     var stringKeyed: [String: Value] { Dictionary<String, Value>(uniqueKeysWithValues: map { (String($0.key), $0.value) }) }
 }
 
-private extension Dictionary where Key == String {
+extension Dictionary where Key == String {
+    /// {"3": 0.9} → [3: 0.9] (level numbers arrive as JSON object keys).
     var intKeyed: [Int: Value] { Dictionary<Int, Value>(uniqueKeysWithValues: compactMap { k, v in Int(k).map { ($0, v) } }) }
 }

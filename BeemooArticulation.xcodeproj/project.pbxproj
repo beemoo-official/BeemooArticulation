@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		888583C630D1B04F00909448 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 888583C530D1B04F00909448 /* GoogleSignIn */; };
 		888583C830D1B04F00909448 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 888583C730D1B04F00909448 /* GoogleSignInSwift */; };
+		BEE4000301084475A320F19A /* BeemooWelcome in Frameworks */ = {isa = PBXBuildFile; productRef = BEE4000201084475A320F19A /* BeemooWelcome */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +58,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BEE4000301084475A320F19A /* BeemooWelcome in Frameworks */,
 				888583C630D1B04F00909448 /* GoogleSignIn in Frameworks */,
 				888583C830D1B04F00909448 /* GoogleSignInSwift in Frameworks */,
 			);
@@ -119,6 +121,7 @@
 			);
 			name = BeemooArticulation;
 			packageProductDependencies = (
+				BEE4000201084475A320F19A /* BeemooWelcome */,
 				888583C530D1B04F00909448 /* GoogleSignIn */,
 				888583C730D1B04F00909448 /* GoogleSignInSwift */,
 			);
@@ -205,6 +208,7 @@
 			mainGroup = 88154C093052542E0022DA8B;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				BEE4000101084475A320F19A /* XCLocalSwiftPackageReference "Packages/BeemooWelcome" */,
 				888583C430D1B04F00909448 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -604,6 +608,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		BEE4000101084475A320F19A /* XCLocalSwiftPackageReference "Packages/BeemooWelcome" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/BeemooWelcome;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		888583C430D1B04F00909448 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -625,6 +636,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 888583C430D1B04F00909448 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignInSwift;
+		};
+		BEE4000201084475A320F19A /* BeemooWelcome */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BEE4000101084475A320F19A /* XCLocalSwiftPackageReference "Packages/BeemooWelcome" */;
+			productName = BeemooWelcome;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

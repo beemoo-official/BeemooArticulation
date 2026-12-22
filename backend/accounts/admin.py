@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AppleAccount, AppleSubscription, AuthToken, EmailSignInCode, ParentProfile
+from .models import AppleSubscription, AuthToken, EmailSignInCode, ParentProfile, SubscriptionLink
 
 
 @admin.register(ParentProfile)
@@ -24,15 +24,16 @@ class EmailSignInCodeAdmin(admin.ModelAdmin):
     readonly_fields = ["code_hash", "salt", "link_hash"]
 
 
-@admin.register(AppleAccount)
-class AppleAccountAdmin(admin.ModelAdmin):
-    list_display = ["app_transaction_id", "environment", "user", "created", "last_seen"]
-    list_filter = ["environment"]
-    search_fields = ["app_transaction_id", "user__email"]
+class SubscriptionLinkInline(admin.TabularInline):
+    model = SubscriptionLink
+    extra = 0
+    raw_id_fields = ["user"]
+    readonly_fields = ["created"]
 
 
 @admin.register(AppleSubscription)
 class AppleSubscriptionAdmin(admin.ModelAdmin):
-    list_display = ["product_id", "user", "environment", "expires_at", "revoked_at", "updated"]
+    list_display = ["product_id", "original_transaction_id", "environment", "expires_at", "revoked_at", "updated"]
     list_filter = ["environment", "product_id"]
-    search_fields = ["original_transaction_id", "user__email"]
+    search_fields = ["original_transaction_id", "accounts__email"]
+    inlines = [SubscriptionLinkInline]

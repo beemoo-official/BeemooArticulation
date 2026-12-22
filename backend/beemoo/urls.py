@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-from accounts.views import AppleNotificationView, ApplePurchaseView
+from accounts.views import AppleNotificationView, ApplePurchaseView, AppleSubscriptionAccountView
 
 urlpatterns = [
     path("api/v1/", include("catalog.urls")),
@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/v1/auth/", include("accounts.urls")),
     path("api/v1/purchases/apple/", ApplePurchaseView.as_view(), name="purchase-apple"),
     path("api/v1/purchases/apple/notifications/", AppleNotificationView.as_view(), name="purchase-apple-notifications"),
+    path("api/v1/purchases/apple/account/", AppleSubscriptionAccountView.as_view(), name="purchase-apple-account"),
 ]
 
 # The API's map (schema and docs page) is for development only: on AWS it would hand anyone a

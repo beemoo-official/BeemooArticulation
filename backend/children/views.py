@@ -5,7 +5,6 @@ from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import CanStoreChildData
 
 from .models import Child, SoundProgress
 from .serializers import (
@@ -30,7 +29,7 @@ def children_with_progress(user):
 class ChildListView(APIView):
     """GET /api/v1/children/ — the parent's children. POST — add one (safe to send twice with the same clientId)."""
 
-    permission_classes = [permissions.IsAuthenticated, CanStoreChildData]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         return Response(ChildSerializer(children_with_progress(request.user), many=True).data)
@@ -52,7 +51,7 @@ class ChildListView(APIView):
 class ChildDetailView(APIView):
     """GET / PATCH /api/v1/children/<id>/ — one of the parent's children (name, focus areas)."""
 
-    permission_classes = [permissions.IsAuthenticated, CanStoreChildData]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, child_id):
         return Response(ChildSerializer(own_child(request, child_id)).data)
@@ -75,7 +74,7 @@ class ChildDetailView(APIView):
 class TrialBatchView(APIView):
     """POST /api/v1/children/<id>/trials/ — batch trial upload (the parent's own child only)."""
 
-    permission_classes = [permissions.IsAuthenticated, CanStoreChildData]
+    permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, child_id):
         child = own_child(request, child_id)
@@ -163,7 +162,7 @@ class ImportView(APIView):
     Trials that don't pass checks are skipped and counted, so one bad record can't block the rest.
     """
 
-    permission_classes = [permissions.IsAuthenticated, CanStoreChildData]
+    permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         s = ImportSerializer(data=request.data)

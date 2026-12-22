@@ -1,3 +1,4 @@
+import BeemooWelcome
 import GoogleSignIn
 import SwiftUI
 import UIKit
@@ -13,6 +14,7 @@ struct BeemooArticulationApp: App {
     @State private var appSync = AppSync()
     @State private var purchases = PurchaseService()
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var appReady = false
     @State private var loadingStatus = "Starting up..."
 
@@ -28,8 +30,11 @@ struct BeemooArticulationApp: App {
             ZStack {
                 if appReady {
                     Group {
+                        // This Apple ID pays and nobody is signed in: an account comes first.
+                        if let check = appSync.accountCheck {
+                            AccountCheckView(check: check)
                         // No child profile yet (fresh install, or "Restart onboarding") → setup first.
-                        if profileStore.hasProfile {
+                        } else if profileStore.hasProfile {
                             ContentView()
                         } else {
                             OnboardingFlow()
@@ -50,9 +55,19 @@ struct BeemooArticulationApp: App {
                 }
             }
             .animation(.easeOut(duration: 0.4), value: appReady)
+            // Back to the front (e.g. after the lock screen): bring in progress from other devices.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active, appReady { Task { await appSync.appBecameActive() } }
+            }
+            // Signed in from the account screens: back to the app's own orientation.
+            .onChange(of: appSync.accountCheck) { _, check in
+                if check == nil, profileStore.hasProfile { OrientationHelper.restoreAppDefault() }
+            }
             // Google sign-in comes back to the app through its URL scheme.
             .onOpenURL { url in _ = GIDSignIn.sharedInstance.handle(url) }
             .task {
+                // Prepare the character alongside startup, without delaying the welcome page.
+                if !profileStore.hasProfile { BeemooEntrance.preload() }
                 apiClient.profileStore = profileStore
                 // Check backend connectivity
                 loadingStatus = "Connecting to server..."
@@ -69,11 +84,13 @@ struct BeemooArticulationApp: App {
                 // Signed in with Apple: still allowed by the parent's Apple ID? If not, sign out here.
                 await appSync.checkAppleSignIn()
                 if reachable {
-                    // A subscription family on a new phone gets their child back instead of setup.
+                    // A signed-in phone with no child (e.g. a reinstall) gets the account's child back instead of setup.
                     if !profileStore.hasProfile { loadingStatus = "Looking for saved progress..." }
                     if await appSync.onLaunch() {
                         OrientationHelper.restoreAppDefault()
                     }
+                    // Paying Apple ID, nobody signed in: ask for an account first (plan doc rule 2).
+                    await appSync.runAccountCheck()
                     loadingStatus = "Ready!"
                 } else {
                     loadingStatus = "Could not reach server. Check WiFi."
@@ -81,6 +98,8 @@ struct BeemooArticulationApp: App {
                     try? await Task.sleep(for: .milliseconds(2000))
                 }
 
+                // A restored profile skips onboarding and no longer needs the model.
+                if profileStore.hasProfile { BeemooEntrance.discardPreload() }
                 withAnimation {
                     appReady = true
                 }

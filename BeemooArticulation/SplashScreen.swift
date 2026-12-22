@@ -1,3 +1,4 @@
+import BeemooWelcome
 import SwiftUI
 
 /// Shown on app launch until the backend is reachable and the app is ready.
@@ -10,10 +11,8 @@ struct SplashScreen: View {
             Color.bmCream.ignoresSafeArea()
 
             VStack(spacing: 20) {
-                Image("beemoo_fly")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 120, height: 120)
+                BeemooHover()
+                    .frame(width: 120, height: 144)
 
                 Text("BEEMOO")
                     .font(.baloo2(32))

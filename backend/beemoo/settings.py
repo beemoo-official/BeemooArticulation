@@ -210,7 +210,7 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <hello@beemoo.
 # Universal Link once beemoo.com is set up for that.
 BEEMOO_SIGNIN_LINK_BASE = os.environ.get('BEEMOO_SIGNIN_LINK_BASE', 'https://beemoo.com/app/sign-in')
 
-# Apple (App Store) settings, used to check the app's signed proof of the parent's Apple account.
+# Apple (App Store) settings, used to check signed purchases and App Store server notifications.
 APPLE_BUNDLE_ID = os.environ.get('APPLE_BUNDLE_ID', 'beemoo.BeemooArticulation')
 # The app's numeric App Store id; needed before App Store (Production) data can be accepted.
 APPLE_APP_APPLE_ID = int(os.environ['APPLE_APP_APPLE_ID']) if os.environ.get('APPLE_APP_APPLE_ID') else None

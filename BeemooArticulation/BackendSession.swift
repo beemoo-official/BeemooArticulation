@@ -2,31 +2,30 @@ import Foundation
 import StoreKit
 import UIKit
 
-/// Who this device is signed in as on the Beemoo server, if anyone.
-///
-/// Two kinds (see the plan doc, "Accounts and where progress is kept"):
-/// - "account": a Beemoo account with an email (signing in comes in a later step);
-/// - "appleAccount": no Beemoo account; the server keeps the child's data under the parent's
-///   Apple account, proved by StoreKit's signed AppTransaction. Used for subscription families.
+/// Which Beemoo account this device is signed in to, if any. Every sign-in is a Beemoo account
+/// with an email (Apple, Google or an email code); there is no storage without one (plan doc,
+/// "Account and subscription model").
 @Observable
 final class BackendSession {
-    enum AppleAccountResult: Equatable {
-        case signedIn(created: Bool)
-        /// The Apple account is linked to a Beemoo account; the parent should sign in to it.
-        case linkedToAccount(maskedEmail: String)
-        case failed(String)
-    }
-
     private(set) var token: String?
-    private(set) var accountType: String?
-    /// The Beemoo account's email (nil for an Apple-account sign-in).
+    /// The Beemoo account's email.
     private(set) var email: String?
+    /// The email with most of it hidden, e.g. "m•••@gmail.com" (as the server shows it).
+    var maskedEmail: String? { email.map(Self.mask) }
+
+    nonisolated static func mask(_ email: String) -> String {
+        guard let at = email.firstIndex(of: "@"), at > email.startIndex else { return email }
+        return "\(email[email.startIndex])•••\(email[at...])"
+    }
     var isSignedIn: Bool { token != nil }
     /// Apple's id for the person, when this sign-in was made with Sign in with Apple (nil
     /// otherwise). Used to ask Apple at launch whether they still allow Beemoo.
     private(set) var appleUserID: String?
-    /// Signed in to a Beemoo account (with an email), not just the Apple account.
-    var hasAccount: Bool { isSignedIn && accountType == "account" }
+    /// Signed in to a Beemoo account (the same as `isSignedIn`; kept for the screens that read it).
+    var hasAccount: Bool { isSignedIn }
+    /// What the server last said about the account's subscriptions (any linked one active). The
+    /// device's own Apple ID is checked separately with StoreKit.
+    private(set) var accountPremium: Bool
     /// The account's purchase tag from the server. Handed to Apple with each purchase (StoreKit's
     /// `appAccountToken`), so the signed purchase says which Beemoo account bought it.
     private(set) var appAccountToken: UUID?
@@ -34,63 +33,85 @@ final class BackendSession {
     private let keychain: KeychainStore
     private let defaults: UserDefaults
     private let urlSession: URLSession
-    /// Returns StoreKit's signed AppTransaction. Replaced in tests.
-    private let appTransaction: () async throws -> String
+    /// Only read to clear sign-ins left from the removed no-account storage ("appleAccount").
     private static let accountTypeKey = "beemoo.auth.accountType"
+    private static let premiumKey = "beemoo.auth.accountPremium"
     private static let emailKey = "beemoo.auth.email"
     private static let appleUserIDKey = "beemoo.auth.appleUserID"
     private static let appAccountTokenKey = "beemoo.auth.appAccountToken"
 
     init(keychain: KeychainStore = .signInToken,
          defaults: UserDefaults = .standard,
-         urlSession: URLSession = .shared,
-         appTransaction: @escaping () async throws -> String = BackendSession.storeKitAppTransaction) {
+         urlSession: URLSession = .shared) {
         self.keychain = keychain
         self.defaults = defaults
         self.urlSession = urlSession
-        self.appTransaction = appTransaction
-        self.token = keychain.read()
-        self.accountType = token == nil ? nil : defaults.string(forKey: Self.accountTypeKey)
-        self.email = token == nil ? nil : defaults.string(forKey: Self.emailKey)
-        self.appleUserID = token == nil ? nil : defaults.string(forKey: Self.appleUserIDKey)
-        self.appAccountToken = token == nil ? nil : defaults.string(forKey: Self.appAccountTokenKey).flatMap { UUID(uuidString: $0) }
+        let saved = keychain.read()
+        self.token = saved
+        self.email = saved == nil ? nil : defaults.string(forKey: Self.emailKey)
+        self.appleUserID = saved == nil ? nil : defaults.string(forKey: Self.appleUserIDKey)
+        self.appAccountToken = saved == nil ? nil : defaults.string(forKey: Self.appAccountTokenKey).flatMap { UUID(uuidString: $0) }
+        self.accountPremium = saved == nil ? false : defaults.bool(forKey: Self.premiumKey)
+        // A sign-in from the removed no-account storage: the server no longer knows it.
+        if saved != nil, defaults.string(forKey: Self.accountTypeKey) == "appleAccount" { forget() }
     }
 
-    /// StoreKit's AppTransaction exactly as the App Store signed it.
-    nonisolated static func storeKitAppTransaction() async throws -> String {
-        try await AppTransaction.shared.jwsRepresentation
+    // MARK: Who's signed in
+
+    enum RefreshResult: Equatable {
+        case refreshed
+        /// The server no longer accepts this sign-in (signed out elsewhere, account deleted).
+        case signedOut
+        case unreachable
     }
 
-    /// Signs this device in with the parent's Apple account (creating the server's record the first time).
-    func signInWithAppleAccount(baseURL: URL) async -> AppleAccountResult {
-        let signed: String
-        do { signed = try await appTransaction() } catch {
-            return .failed("Couldn't read the App Store proof: \(error.localizedDescription)")
-        }
-        var request = URLRequest(url: baseURL.appendingPathComponent("api/v1/auth/apple-account/"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "appTransaction": signed, "deviceName": UIDevice.current.name,
-        ])
-        do {
-            let (data, response) = try await urlSession.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    /// Asks the server who this device is signed in as, and updates the email, the purchase tag
+    /// and the account's Premium. Run at launch.
+    @discardableResult
+    func refreshAccount(baseURL: URL) async -> RefreshResult {
+        guard isSignedIn else { return .signedOut }
+        let request = authorizedRequest(baseURL.appendingPathComponent("api/v1/auth/me/"))
+        guard let (data, response) = try? await urlSession.data(for: request) else { return .unreachable }
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200:
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-            switch status {
-            case 200, 201:
-                guard let token = json["token"] as? String else { return .failed("No token in the answer") }
-                let type = (json["account"] as? [String: Any])?["type"] as? String ?? "appleAccount"
-                store(token: token, accountType: type)
-                return .signedIn(created: json["created"] as? Bool ?? false)
-            case 409:
-                return .linkedToAccount(maskedEmail: json["linkedAccount"] as? String ?? "")
-            default:
-                return .failed(json["detail"] as? String ?? "Server answered \(status)")
+            if let value = json["email"] as? String, !value.isEmpty {
+                defaults.set(value, forKey: Self.emailKey)
+                email = value
             }
-        } catch {
-            return .failed(error.localizedDescription)
+            if let value = json["appAccountToken"] as? String, let tag = UUID(uuidString: value) {
+                defaults.set(value, forKey: Self.appAccountTokenKey)
+                appAccountToken = tag
+            }
+            let premium = ((json["premium"] as? [String: Any])?["active"] as? Bool) ?? false
+            defaults.set(premium, forKey: Self.premiumKey)
+            accountPremium = premium
+            return .refreshed
+        case 401:
+            forget()
+            return .signedOut
+        default:
+            return .unreachable
         }
+    }
+
+    // MARK: Which account uses this subscription (the account check, plan doc rule 2)
+
+    enum SubscriptionAccountResult: Equatable {
+        /// The masked email of the account that used the subscription most recently.
+        case account(maskedEmail: String)
+        case noAccount
+        case failed
+    }
+
+    /// Asks the server whether this Apple subscription already has a Beemoo account. Needs Apple's
+    /// signed proof of the subscription, not a sign-in.
+    func subscriptionAccount(baseURL: URL, signedTransaction: String) async -> SubscriptionAccountResult {
+        let (status, json) = await post(baseURL, "api/v1/purchases/apple/account/",
+                                        ["signedTransaction": signedTransaction])
+        guard status == 200 else { return .failed }
+        if let masked = json["account"] as? String, !masked.isEmpty { return .account(maskedEmail: masked) }
+        return .noAccount
     }
 
     // MARK: Email code (sign in, or create the account if the email is new)
@@ -123,7 +144,7 @@ final class BackendSession {
         case 200, 201:
             guard let token = json["token"] as? String else { return .failed("No token in the answer") }
             let account = json["account"] as? [String: Any]
-            store(token: token, accountType: account?["type"] as? String ?? "account",
+            store(token: token, account: account,
                   appAccountToken: account?["appAccountToken"] as? String,
                   email: account?["email"] as? String ?? email)
             return .signedIn(created: json["created"] as? Bool ?? false)
@@ -151,7 +172,7 @@ final class BackendSession {
         case 200, 201:
             guard let token = json["token"] as? String else { return .failed("No token in the answer") }
             let account = json["account"] as? [String: Any]
-            store(token: token, accountType: account?["type"] as? String ?? "account",
+            store(token: token, account: account,
                   appAccountToken: account?["appAccountToken"] as? String,
                   email: account?["email"] as? String)
             if let appleUserID {
@@ -179,7 +200,7 @@ final class BackendSession {
         case 200, 201:
             guard let token = json["token"] as? String else { return .failed("No token in the answer") }
             let account = json["account"] as? [String: Any]
-            store(token: token, accountType: account?["type"] as? String ?? "account",
+            store(token: token, account: account,
                   appAccountToken: account?["appAccountToken"] as? String,
                   email: account?["email"] as? String)
             return .signedIn(created: json["created"] as? Bool ?? false)
@@ -194,6 +215,8 @@ final class BackendSession {
 
     enum DeleteAccountResult: Equatable {
         case deleted
+        /// The server needs a sign-in made just now on this device (roadmap R5); nothing was deleted.
+        case needsSignIn
         case failed(String)
     }
 
@@ -205,10 +228,13 @@ final class BackendSession {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: ["confirm": true])
-        guard let (_, response) = try? await urlSession.data(for: request) else {
+        guard let (data, response) = try? await urlSession.data(for: request) else {
             return .failed("Couldn't reach Beemoo's server, so nothing was deleted. Check the connection and try again.")
         }
-        guard (response as? HTTPURLResponse)?.statusCode == 204 else {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        if status == 403, json["code"] as? String == "reauthentication_required" { return .needsSignIn }
+        guard status == 204 else {
             return .failed("Something went wrong, so nothing was deleted. Try again.")
         }
         forget()
@@ -229,41 +255,13 @@ final class BackendSession {
         return (response as? HTTPURLResponse)?.statusCode == 204
     }
 
-    // MARK: Linking the Apple account to the Beemoo account
-
-    enum LinkResult: Equatable {
-        case linked(moved: Bool)
-        case linkedToAnotherAccount(maskedEmail: String)
-        case failed(String)
-    }
-
-    /// After signing into a Beemoo account: move anything kept under this Apple account into it.
-    func linkAppleAccount(baseURL: URL) async -> LinkResult {
-        guard hasAccount else { return .failed("Not signed in to an account") }
-        let signed: String
-        do { signed = try await appTransaction() } catch { return .failed(error.localizedDescription) }
-        var request = authorizedRequest(baseURL.appendingPathComponent("api/v1/auth/apple-account/link/"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["appTransaction": signed])
-        guard let (data, response) = try? await urlSession.data(for: request) else { return .failed("No connection") }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-        switch status {
-        case 200: return .linked(moved: json["moved"] as? Bool ?? false)
-        case 409: return .linkedToAnotherAccount(maskedEmail: json["linkedAccount"] as? String ?? "")
-        default: return .failed(json["detail"] as? String ?? "Server answered \(status)")
-        }
-    }
-
     enum PurchaseRecordResult: Equatable {
         case recorded(active: Bool)
-        /// The subscription already belongs to another Beemoo account (one subscription, one account).
-        case linkedElsewhere(maskedEmail: String?)
         case failed(String)
     }
 
-    /// Sends a signed StoreKit transaction so the server records the subscription for this sign-in.
+    /// Sends a signed StoreKit transaction so the server records the subscription and links it to
+    /// this account.
     func recordApplePurchase(baseURL: URL, signedTransaction: String) async -> PurchaseRecordResult {
         guard token != nil else { return .failed("Not signed in") }
         var request = authorizedRequest(baseURL.appendingPathComponent("api/v1/purchases/apple/"))
@@ -276,9 +274,10 @@ final class BackendSession {
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             switch status {
             case 200:
-                return .recorded(active: ((json["premium"] as? [String: Any])?["active"] as? Bool) ?? false)
-            case 409:
-                return .linkedElsewhere(maskedEmail: json["linkedAccount"] as? String)
+                let active = ((json["premium"] as? [String: Any])?["active"] as? Bool) ?? false
+                defaults.set(active, forKey: Self.premiumKey)
+                accountPremium = active
+                return .recorded(active: active)
             case 401:
                 forget()
                 return .failed("Signed out by the server")
@@ -307,9 +306,10 @@ final class BackendSession {
         defaults.removeObject(forKey: Self.emailKey)
         defaults.removeObject(forKey: Self.appleUserIDKey)
         defaults.removeObject(forKey: Self.appAccountTokenKey)
+        defaults.removeObject(forKey: Self.premiumKey)
         token = nil
-        accountType = nil
         email = nil
+        accountPremium = false
         appleUserID = nil
         appAccountToken = nil
     }
@@ -337,14 +337,16 @@ final class BackendSession {
         return request
     }
 
-    private func store(token: String, accountType: String, appAccountToken: String? = nil, email: String? = nil) {
+    private func store(token: String, account: [String: Any]?, appAccountToken: String? = nil, email: String? = nil) {
         keychain.save(token)
-        defaults.set(accountType, forKey: Self.accountTypeKey)
+        defaults.removeObject(forKey: Self.accountTypeKey)
         defaults.set(email, forKey: Self.emailKey)
         // A new sign-in; Sign in with Apple sets its own id again right after this.
         defaults.removeObject(forKey: Self.appleUserIDKey)
+        let premium = ((account?["premium"] as? [String: Any])?["active"] as? Bool) ?? false
+        defaults.set(premium, forKey: Self.premiumKey)
         self.token = token
-        self.accountType = accountType
+        self.accountPremium = premium
         self.email = email
         self.appleUserID = nil
         let tag = appAccountToken.flatMap { UUID(uuidString: $0) }

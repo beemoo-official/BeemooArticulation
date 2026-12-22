@@ -69,37 +69,13 @@ extension StubServerTests {
         }
 
         func signedInSession() async -> BackendSession {
-            StubServer.answer = { _ in (201, ["token": "tok123", "created": true, "account": ["type": "appleAccount"]]) }
-            let s = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session(),
-                                   appTransaction: { "signed.jws.value" })
-            _ = await s.signInWithAppleAccount(baseURL: base)
+            StubServer.answer = { _ in (201, ["token": "tok123", "created": true,
+                                              "account": ["type": "account", "email": "mom@example.com"]]) }
+            let s = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session())
+            _ = await s.verifyEmailCode(baseURL: base, email: "mom@example.com", code: "123456")
             StubServer.requests = []
             StubServer.answer = { _ in (200, [String: Any]()) }
             return s
-        }
-
-        // MARK: Signing in with the Apple account
-
-        @Test func appleAccountSignInKeepsTokenInKeychain() async {
-            StubServer.answer = { _ in (201, ["token": "tok123", "created": true, "account": ["type": "appleAccount"]]) }
-            let s = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session(),
-                                   appTransaction: { "signed.jws.value" })
-            #expect(await s.signInWithAppleAccount(baseURL: base) == .signedIn(created: true))
-            #expect(StubServer.requests.first?.request.url?.absoluteString == "http://server.test/api/v1/auth/apple-account/")
-            #expect(StubServer.requests.first?.body["appTransaction"] as? String == "signed.jws.value")
-            #expect(keychain.read() == "tok123")
-            // A fresh start (like relaunching the app) is still signed in.
-            let again = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session())
-            #expect(again.isSignedIn && again.accountType == "appleAccount")
-            keychain.delete()
-        }
-
-        @Test func linkedAppleAccountAsksToSignIn() async {
-            StubServer.answer = { _ in (409, ["code": "linked_to_account", "linkedAccount": "a•••@gmail.com"]) }
-            let s = BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session(),
-                                   appTransaction: { "x" })
-            #expect(await s.signInWithAppleAccount(baseURL: base) == .linkedToAccount(maskedEmail: "a•••@gmail.com"))
-            #expect(!s.isSignedIn)
         }
 
         // MARK: Upload

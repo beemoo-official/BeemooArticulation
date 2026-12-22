@@ -107,12 +107,6 @@ class SignInSerializer(serializers.Serializer):
         return normalize_email(value)
 
 
-class AppleAccountSerializer(serializers.Serializer):
-    # StoreKit's AppTransaction, exactly as the App Store signed it (its jwsRepresentation).
-    appTransaction = serializers.CharField(max_length=20000)
-    deviceName = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
-
-
 class AppleTransactionSerializer(serializers.Serializer):
     # StoreKit's Transaction exactly as the App Store signed it (its jwsRepresentation).
     signedTransaction = serializers.CharField(max_length=20000)
@@ -137,22 +131,17 @@ def mask_email(email: str) -> str:
 
 
 def account_payload(user):
-    from .models import AppleAccount
     from .models import AppAccountToken
     profile = getattr(user, "parent_profile", None)
-    hidden = user.username.startswith(AppleAccount.HIDDEN_USER_PREFIX)
     return {
-        # "account": a Beemoo account with an email. "appleAccount": no Beemoo account yet; the
-        # child's data is kept under the parent's Apple account.
-        "type": "appleAccount" if hidden else "account",
+        "type": "account",
         "email": user.email,
         "marketingEmails": bool(profile and profile.marketing_emails),
         "country": profile.country if profile else "",
         "dateJoined": user.date_joined,
         "premium": premium_payload(user),
         # Handed to Apple with each purchase so it comes back signed inside the transaction.
-        # Only real accounts: an Apple-account family's purchases are already theirs.
-        "appAccountToken": None if hidden else str(AppAccountToken.for_user(user).token),
+        "appAccountToken": str(AppAccountToken.for_user(user).token),
     }
 
 

@@ -3,7 +3,7 @@ import Security
 
 /// Keeps one secret (the server sign-in token) in the iPhone's Keychain instead of in plain
 /// settings. "This device only": the token isn't copied into backups or onto a new phone — a new
-/// phone signs in again (by Apple account or by email).
+/// phone signs in again.
 struct KeychainStore {
     let service: String
     let account: String

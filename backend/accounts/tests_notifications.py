@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from accounts import apple_account
 from accounts.models import AppAccountToken, AppleSubscription, AuthToken
-from accounts.tests_apple_account import BUNDLE, FAKE, FakeApple
+from accounts.testing import BUNDLE, FAKE, FakeApple
 from accounts.tests_purchases import DAY_MS, signed_transaction
 
 User = get_user_model()
@@ -128,7 +128,7 @@ class AppleNotificationTests(TestCase):
         r = self.send(notification("SUBSCRIBED", "INITIAL_BUY",
                                    transaction=signed_transaction(original="2000000000000777", appAccountToken=tag)))
         self.assertEqual(r.data["result"], "updated")
-        self.assertEqual(AppleSubscription.objects.get().user, user)
+        self.assertEqual(list(AppleSubscription.objects.get().accounts.all()), [user])
 
     def test_unrecorded_subscription_without_a_tag_is_skipped(self):
         r = self.send(notification("SUBSCRIBED", "INITIAL_BUY", transaction=signed_transaction()))

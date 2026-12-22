@@ -11,13 +11,12 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .apple_account import (AppleNotConfigured, AppleProofError, verify_app_transaction, verify_notification,
-                            verify_signed_transaction)
+from .apple_account import AppleNotConfigured, AppleProofError, verify_notification, verify_signed_transaction
 from .subscriptions import apply_transaction, from_ms
 from .emails import send_sign_in_email
-from .models import AppAccountToken, AppleAccount, AppleSubscription, AuthToken, EmailSignInCode, SignInIdentity
+from .models import (AppAccountToken, AppleSubscription, AuthToken, EmailSignInCode, SignInIdentity,
+                     SubscriptionLink)
 from .serializers import (
-    AppleAccountSerializer,
     AppleSignInSerializer,
     DeleteAccountSerializer,
     GoogleSignInSerializer,
@@ -33,7 +32,6 @@ from .serializers import (
 )
 from .services import create_parent, find_parent
 from . import apple_siwa
-from .linking import is_hidden
 from .social import SocialNotConfigured, SocialTokenError, verify_apple_identity_token, verify_google_id_token
 
 User = get_user_model()
@@ -207,76 +205,17 @@ class EmailLinkVerifyView(APIView):
             return finish_email_sign_in(row)
 
 
-# --- Apple account (subscription families without a Beemoo account) -------------------------
-
-class AppleAccountSignInView(APIView):
-    """POST /api/v1/auth/apple-account/ — the app sends StoreKit's signed AppTransaction; the server
-    checks Apple's signature and signs this device into the data kept for that Apple account
-    (creating it the first time). Same Apple account on a new phone → same data.
-
-    If the Apple account has been linked to a Beemoo account, no token is given: the answer names
-    the account (masked) so the app can ask the parent to sign in to it.
-    """
-
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        s = AppleAccountSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
-        try:
-            environment, app_transaction_id = verify_app_transaction(s.validated_data["appTransaction"])
-        except AppleNotConfigured:
-            return Response({"detail": "The server isn't set up for App Store purchases yet.", "code": "not_configured"},
-                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        except AppleProofError:
-            return Response({"detail": "Apple's proof couldn't be checked.", "code": "invalid_apple_proof"},
-                            status=status.HTTP_400_BAD_REQUEST)
-
-        created = False
-        with transaction.atomic():
-            apple = (AppleAccount.objects.select_for_update().select_related("user")
-                     .filter(environment=environment, app_transaction_id=app_transaction_id).first())
-            if apple is None:
-                try:
-                    with transaction.atomic():
-                        hidden = User.objects.create_user(
-                            username=AppleAccount.hidden_username(environment, app_transaction_id), password=None)
-                        apple = AppleAccount.objects.create(environment=environment,
-                                                            app_transaction_id=app_transaction_id, user=hidden)
-                    created = True
-                except IntegrityError:
-                    # The same Apple account arrived twice at once: use the one that won.
-                    apple = AppleAccount.objects.select_related("user").get(
-                        environment=environment, app_transaction_id=app_transaction_id)
-            else:
-                apple.save(update_fields=["last_seen"])
-
-        if apple.is_linked_to_real_account:
-            return Response({"detail": "This Apple account is linked to a Beemoo account. Sign in to it.",
-                             "code": "linked_to_account", "linkedAccount": mask_email(apple.user.email)},
-                            status=status.HTTP_409_CONFLICT)
-        if not apple.user.is_active:
-            return Response({"detail": "Apple's proof couldn't be checked.", "code": "invalid_apple_proof"},
-                            status=status.HTTP_400_BAD_REQUEST)
-        _, key = AuthToken.issue(apple.user, s.validated_data["deviceName"])
-        return Response({"token": key, "account": account_payload(apple.user), "created": created},
-                        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
-
-
 # --- Apple in-app purchases ---------------------------------------------------------------
 
 class ApplePurchaseView(APIView):
     """POST /api/v1/purchases/apple/ — the app sends a signed StoreKit transaction after a purchase,
-    renewal or restore. The server checks Apple's signature and records the subscription for the
-    signed-in user (a Beemoo account or the Apple-account user). One subscription belongs to one
-    account: a subscription already recorded for someone else is refused (409), not moved.
+    renewal, restore or sign-in. The server checks Apple's signature, records the subscription and
+    links it to the signed-in account. One subscription can be used by several accounts (plan doc,
+    "Account and subscription model"); each of them is Premium while it's active.
 
     A purchase made while signed in to a Beemoo account carries that account's tag
-    (`appAccountToken`, signed by Apple). A new subscription goes to the tagged account even if
-    this phone is now signed in as someone else; the phone then gets the same 409.
+    (`appAccountToken`, signed by Apple). A new subscription is also linked to the tagged account,
+    so it stays Premium even if the proof first reaches the server from another account's device.
     """
 
     permission_classes = [permissions.IsAuthenticated]
@@ -296,27 +235,49 @@ class ApplePurchaseView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
-            sub = (AppleSubscription.objects.select_for_update().select_related("user")
+            sub = (AppleSubscription.objects.select_for_update()
                    .filter(environment=environment, original_transaction_id=t.originalTransactionId).first())
-            if sub is not None and sub.user_id != request.user.id:
-                owner = sub.user
-                return Response({"detail": "This subscription belongs to another Beemoo account.",
-                                 "code": "subscription_linked_elsewhere",
-                                 "linkedAccount": mask_email(owner.email) if owner.email else None},
-                                status=status.HTTP_409_CONFLICT)
-            if sub is None:
-                tagged = AppAccountToken.owner_of(getattr(t, "appAccountToken", None))
-                sub = AppleSubscription(user=tagged or request.user, environment=environment,
-                                        original_transaction_id=t.originalTransactionId)
+            is_new = sub is None
+            if is_new:
+                sub = AppleSubscription(environment=environment, original_transaction_id=t.originalTransactionId)
             apply_transaction(sub, t)
             sub.save()
-        if sub.user_id != request.user.id:
-            owner = sub.user
-            return Response({"detail": "This subscription belongs to another Beemoo account.",
-                             "code": "subscription_linked_elsewhere",
-                             "linkedAccount": mask_email(owner.email) if owner.email else None},
-                            status=status.HTTP_409_CONFLICT)
+            if is_new:
+                tagged = AppAccountToken.owner_of(getattr(t, "appAccountToken", None))
+                if tagged is not None and tagged != request.user:
+                    sub.link(tagged)
+            sub.link(request.user)   # last, so the signed-in account counts as the most recent
         return Response({"premium": premium_payload(request.user)})
+
+
+class AppleSubscriptionAccountView(APIView):
+    """POST /api/v1/purchases/apple/account/ — "does this subscription already have a Beemoo
+    account?" Asked by a device whose Apple ID pays and where nobody is signed in, before it shows
+    the account screens (plan doc, rule 3, the pointer screen). Needs Apple's signed proof of the
+    subscription, not a sign-in, and answers only with the masked email of the account that used
+    it most recently, or null.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        s = AppleTransactionSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        try:
+            environment, t = verify_signed_transaction(s.validated_data["signedTransaction"])
+        except AppleNotConfigured:
+            return Response({"detail": "The server isn't set up for App Store purchases yet.", "code": "not_configured"},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except AppleProofError:
+            return Response({"detail": "Apple's proof couldn't be checked.", "code": "invalid_apple_proof"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        link = (SubscriptionLink.objects.select_related("user")
+                .filter(subscription__environment=environment,
+                        subscription__original_transaction_id=t.originalTransactionId)
+                .exclude(user__email="").order_by("-last_used", "-pk").first())
+        return Response({"account": mask_email(link.user.email) if link else None})
 
 
 # Notification types after which no grace period applies any more (paid again, ended, refunded).
@@ -356,68 +317,21 @@ class AppleNotificationView(APIView):
         with transaction.atomic():
             sub = (AppleSubscription.objects.select_for_update()
                    .filter(environment=environment, original_transaction_id=t.originalTransactionId).first())
+            owner = None
             if sub is None:
                 owner = AppAccountToken.owner_of(getattr(t, "appAccountToken", None))
                 if owner is None:
                     return Response({"result": "unknown_subscription", "type": kind})
-                sub = AppleSubscription(user=owner, environment=environment,
-                                        original_transaction_id=t.originalTransactionId)
+                sub = AppleSubscription(environment=environment, original_transaction_id=t.originalTransactionId)
             apply_transaction(sub, t)
             if kind == "DID_FAIL_TO_RENEW" and subtype == "GRACE_PERIOD" and renewal is not None:
                 sub.grace_expires_at = from_ms(getattr(renewal, "gracePeriodExpiresDate", None))
             elif kind in GRACE_ENDS:
                 sub.grace_expires_at = None
             sub.save()
+            if owner is not None:
+                sub.link(owner)
         return Response({"result": "updated", "type": kind})
-
-
-class LinkAppleAccountView(APIView):
-    """POST /api/v1/auth/apple-account/link/ — after signing into a Beemoo account on a phone whose
-    child was kept under the parent's Apple account (subscription, no account), move that data into
-    the Beemoo account. From then on the Apple account points at the Beemoo account.
-
-    Refused if the Apple account is already linked to a different Beemoo account (409).
-    """
-
-    permission_classes = [permissions.IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        from .linking import is_hidden, merge_user_into
-
-        if is_hidden(request.user):
-            return Response({"detail": "Sign in to a Beemoo account first.", "code": "not_an_account"},
-                            status=status.HTTP_400_BAD_REQUEST)
-        s = AppleAccountSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
-        try:
-            environment, app_transaction_id = verify_app_transaction(s.validated_data["appTransaction"])
-        except AppleNotConfigured:
-            return Response({"detail": "The server isn't set up for App Store purchases yet.", "code": "not_configured"},
-                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        except AppleProofError:
-            return Response({"detail": "Apple's proof couldn't be checked.", "code": "invalid_apple_proof"},
-                            status=status.HTTP_400_BAD_REQUEST)
-
-        with transaction.atomic():
-            apple = (AppleAccount.objects.select_for_update().select_related("user")
-                     .filter(environment=environment, app_transaction_id=app_transaction_id).first())
-            if apple is None:
-                AppleAccount.objects.create(environment=environment, app_transaction_id=app_transaction_id,
-                                            user=request.user)
-                moved = False
-            elif apple.user_id == request.user.id:
-                moved = False
-            elif is_hidden(apple.user):
-                merge_user_into(apple.user, request.user)
-                moved = True
-            else:
-                return Response({"detail": "This Apple account is linked to another Beemoo account.",
-                                 "code": "linked_to_account", "linkedAccount": mask_email(apple.user.email)},
-                                status=status.HTTP_409_CONFLICT)
-        request.user.refresh_from_db()
-        return Response({"account": account_payload(request.user), "moved": moved})
 
 
 class AppleSignInView(APIView):
@@ -527,21 +441,28 @@ def finish_identity_sign_in(provider, who, d):
 class DeleteAccountView(APIView):
     """POST /api/v1/auth/delete-account/ {"confirm": true} — "Delete my account" (Apple 5.1.1(v)).
 
+    Needs a sign-in made in the last 5 minutes (403 `reauthentication_required` otherwise).
     Deletes the signed-in parent's account and everything saved under it: every child with their
     progress and practice attempts, the parent profile and email preferences, sign-ins on every
-    device, linked Apple/Google sign-ins (revoking Sign in with Apple with Apple first), the link to
-    their Apple ID and our record of their subscription. The subscription itself is Apple's and
-    keeps running until the parent cancels it with Apple.
+    device, linked Apple/Google sign-ins (revoking Sign in with Apple with Apple first) and the
+    account's links to its subscriptions. Our record of a subscription (Apple's
+    transaction number, product and dates) is kept with no account attached, as the privacy policy
+    says. The subscription itself is Apple's and keeps running until the parent cancels it.
     """
 
     permission_classes = [permissions.IsAuthenticated]
 
+    # Deleting is permanent, so it needs a sign-in made just now on this device (plan doc, rule 9):
+    # the app signs the parent in again with Apple, Google or an email code, then retries.
+    FRESH_SIGN_IN = timedelta(minutes=5)
+
     def post(self, request):
         DeleteAccountSerializer(data=request.data).is_valid(raise_exception=True)
+        token = request.auth
+        if not isinstance(token, AuthToken) or timezone.now() - token.created > self.FRESH_SIGN_IN:
+            return Response({"detail": "Sign in again to delete your account.",
+                             "code": "reauthentication_required"}, status=status.HTTP_403_FORBIDDEN)
         user = request.user
-        if is_hidden(user):
-            return Response({"detail": "There's no Beemoo account to delete. Use \"Delete my child's data\".",
-                             "code": "not_an_account"}, status=status.HTTP_400_BAD_REQUEST)
         for identity in user.sign_in_identities.filter(provider=SignInIdentity.Provider.APPLE):
             if identity.apple_refresh_token and not apple_siwa.revoke(identity.apple_refresh_token):
                 # Still delete: the parent asked for it. Apple drops the link on its side when
@@ -550,5 +471,7 @@ class DeleteAccountView(APIView):
         with transaction.atomic():
             if user.email:
                 EmailSignInCode.objects.filter(email__iexact=user.email).delete()
-            user.delete()  # children, progress, attempts, tokens, profile, identities, Apple links
+            # Children, progress, attempts, tokens, profile, identities and the links to
+            # subscriptions. The subscription records stay, no longer tied to this account.
+            user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
