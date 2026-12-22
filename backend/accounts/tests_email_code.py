@@ -49,7 +49,7 @@ class StartTests(EmailCodeTestCase):
         self.assertEqual(len(mail.outbox), 1)
         m = mail.outbox[0]
         self.assertEqual(m.to, ["parent@example.com"])
-        self.assertIn("Your Beemoo sign-in code", m.subject)
+        self.assertEqual(m.subject, "Your Beemoo sign-in code")   # no code in the subject
         code, token = self.last_code_and_link()
         self.assertEqual(len(code), 6)
         self.assertTrue(token)

@@ -33,6 +33,7 @@ def send_sign_in_email(email: str, code: str, link_token: str) -> None:
         f'<p style="color:#5b6b85;font-size:13px">The code and link work once and expire in {minutes} minutes. '
         "If you didn't ask for this, you can ignore this email.</p></div>"
     )
-    msg = EmailMultiAlternatives(f"Your Beemoo sign-in code: {spaced}", text, settings.DEFAULT_FROM_EMAIL, [email])
+    # The code stays out of the subject: subjects show on lock screens and in notification previews.
+    msg = EmailMultiAlternatives("Your Beemoo sign-in code", text, settings.DEFAULT_FROM_EMAIL, [email])
     msg.attach_alternative(html, "text/html")
     msg.send()
