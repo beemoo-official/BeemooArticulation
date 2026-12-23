@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts import apple_siwa
-from accounts.models import (AppleSubscription, AuthToken, EmailSignInCode, ParentProfile, SignInIdentity,
+from accounts.models import (AppleSubscription, AuthCounter, AuthToken, EmailSignInCode, ParentProfile, SignInIdentity,
                              SubscriptionLink)
 from accounts.testing import AccountTestCase
 from accounts.tests_sign_in_with_apple import APPLE_KEY, NONCE, apple_token
@@ -46,16 +46,19 @@ class DeleteAccountTests(AccountTestCase):
         ParentProfile.objects.create(user=mom, country="US")
         self.subscribed_family(c)                      # subscription, child, progress, attempts
         AuthToken.issue(mom, "iPad")                   # signed in on a second device too
-        EmailSignInCode.objects.create(email="mom@example.com", code_hash="x", salt="y", link_hash="z",
+        EmailSignInCode.objects.create(email="mom@example.com", code_hash="x", salt="y",
                                        expires_at=timezone.now())
         SignInIdentity.objects.create(user=mom, provider="google", subject="g1", email="mom@example.com")
+        from accounts.views import _emails_key, _password_failures_key
+        AuthCounter.bump(_emails_key("mom@example.com"), 3600)
+        AuthCounter.bump(_password_failures_key("mom@example.com"), 900)
         self.assertEqual(Trial.objects.count(), 2)
 
         r = self.delete(c)
         self.assertEqual(r.status_code, 204, r.content)
         self.assertFalse(User.objects.filter(pk=mom.pk).exists())
         for model in (Child, SoundProgress, Trial, AuthToken, ParentProfile, SignInIdentity,
-                      SubscriptionLink, EmailSignInCode):
+                      SubscriptionLink, EmailSignInCode, AuthCounter):
             self.assertFalse(model.objects.exists(), model.__name__)
         # The subscription record stays, with no account attached.
         self.assertFalse(AppleSubscription.objects.filter(accounts__isnull=False).exists())

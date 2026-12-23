@@ -19,9 +19,12 @@ class AuthTokenAdmin(admin.ModelAdmin):
 
 @admin.register(EmailSignInCode)
 class EmailSignInCodeAdmin(admin.ModelAdmin):
-    list_display = ["email", "created", "expires_at", "used_at", "wrong_guesses"]
+    list_display = ["email", "purpose", "created", "expires_at", "used_at", "wrong_guesses"]
     search_fields = ["email"]
-    readonly_fields = ["code_hash", "salt", "link_hash"]
+    # Hashes and the waiting password never show in the admin.
+    exclude = ["code_hash", "salt", "link_hash", "signup_hash", "password_hash"]
+    readonly_fields = ["email", "purpose", "created", "sent_at", "expires_at", "used_at", "wrong_guesses",
+                       "country", "marketing_opt_out", "device_name"]
 
 
 class SubscriptionLinkInline(admin.TabularInline):

@@ -23,30 +23,137 @@ extension StubServerTests {
             BackendSession(keychain: keychain, defaults: defaults, urlSession: StubServer.session())
         }
 
-        @Test func startSendsEmailCountryAndOptOut() async {
+        @Test func logInCodeSendsOnlyTheEmail() async {
             let s = makeSession()
-            let result = await s.startEmailCode(baseURL: base, email: "mom@example.com", country: "GB", marketingOptOut: true)
+            let result = await s.startEmailCode(baseURL: base, email: "mom@example.com")
             #expect(result == .ok)
             let sent = StubServer.requests.last!
             #expect(sent.request.url!.absoluteString == "http://server.test/api/v1/auth/email/start/")
             #expect(sent.body["email"] as? String == "mom@example.com")
-            #expect(sent.body["country"] as? String == "GB")
-            #expect(sent.body["marketingOptOut"] as? Bool == true)
+            #expect(sent.body["password"] == nil)
             #expect(!s.isSignedIn)
         }
 
         @Test func badEmailShowsTheServersMessage() async {
             StubServer.answer = { _ in (400, ["email": ["Enter a valid email address."]]) }
-            let result = await makeSession().startEmailCode(baseURL: base, email: "x@y", country: "", marketingOptOut: false)
+            let result = await makeSession().startEmailCode(baseURL: base, email: "x@y")
             #expect(result == .refused("Enter a valid email address."))
         }
 
+        // MARK: Create an account with email (password, then the emailed code)
+
+        @Test func signUpSendsEmailPasswordCountryAndOptOutAndKeepsTheId() async {
+            StubServer.answer = { _ in (200, ["sent": true, "expiresInMinutes": 15, "signupId": "id-123"]) }
+            let s = makeSession()
+            let result = await s.startEmailSignUp(baseURL: base, email: "mom@example.com", password: "Sunny-Snake-42",
+                                                  country: "GB", marketingOptOut: true)
+            #expect(result == .codeSent(signupId: "id-123"))
+            let sent = StubServer.requests.last!
+            #expect(sent.request.url!.absoluteString == "http://server.test/api/v1/auth/email/signup/")
+            #expect(sent.body["email"] as? String == "mom@example.com")
+            #expect(sent.body["password"] as? String == "Sunny-Snake-42")
+            #expect(sent.body["country"] as? String == "GB")
+            #expect(sent.body["marketingOptOut"] as? Bool == true)
+            #expect(!s.isSignedIn)   // not until the code
+        }
+
+        @Test func weakPasswordShowsAllTheServersReasons() async {
+            StubServer.answer = { _ in (400, ["password": ["This password is too short.", "This password is too common."]]) }
+            let result = await makeSession().startEmailSignUp(baseURL: base, email: "mom@example.com", password: "abc",
+                                                              country: "US", marketingOptOut: false)
+            #expect(result == .refused("This password is too short. This password is too common."))
+        }
+
+        @Test func emailThatCouldntBeSentSaysSo() async {
+            StubServer.answer = { _ in (503, ["detail": "We couldn't send the email just now. Try again in a moment.",
+                                              "code": "email_failed"]) }
+            let result = await makeSession().startEmailSignUp(baseURL: base, email: "mom@example.com", password: "Sunny-Snake-42",
+                                                              country: "US", marketingOptOut: false)
+            #expect(result == .failed("We couldn't send the email just now. Try again in a moment."))
+        }
+
+        @Test func confirmingTheSignUpSendsCodeAndIdAndSignsIn() async {
+            StubServer.answer = { _ in (201, ["token": "new-acct", "created": true,
+                                              "account": ["type": "account", "email": "mom@example.com"]]) }
+            let s = makeSession()
+            let result = await s.confirmEmailSignUp(baseURL: base, email: "mom@example.com", code: "123456", signupId: "id-123")
+            #expect(result == .signedIn(created: true))
+            let sent = StubServer.requests.last!
+            #expect(sent.request.url!.absoluteString == "http://server.test/api/v1/auth/email/signup/confirm/")
+            #expect(sent.body["code"] as? String == "123456")
+            #expect(sent.body["signupId"] as? String == "id-123")
+            #expect(s.email == "mom@example.com")
+            #expect(keychain.read() == "new-acct")
+        }
+
+        // MARK: Log in with a password
+
+        @Test func passwordLogInSignsIn() async {
+            StubServer.answer = { _ in (200, ["token": "pw-acct", "account": ["type": "account", "email": "mom@example.com"]]) }
+            let s = makeSession()
+            let result = await s.signInWithPassword(baseURL: base, email: "mom@example.com", password: "Sunny-Snake-42")
+            #expect(result == .signedIn(created: false))
+            let sent = StubServer.requests.last!
+            #expect(sent.request.url!.absoluteString == "http://server.test/api/v1/auth/signin/")
+            #expect(sent.body["password"] as? String == "Sunny-Snake-42")
+            #expect(s.isSignedIn)
+        }
+
+        @Test func wrongPasswordShowsTheMessageNotTheCode() async {
+            StubServer.answer = { _ in (400, ["detail": "That email or password isn't right.", "code": "invalid_credentials"]) }
+            let s = makeSession()
+            let result = await s.signInWithPassword(baseURL: base, email: "mom@example.com", password: "nope")
+            #expect(result == .refused("That email or password isn't right."))
+            #expect(!s.isSignedIn)
+        }
+
+        @Test func tooManyTriesShowsTheServersMessage() async {
+            StubServer.answer = { _ in (429, ["detail": "Too many tries. Wait a few minutes and try again.", "code": "too_many_tries"]) }
+            let result = await makeSession().signInWithPassword(baseURL: base, email: "mom@example.com", password: "x")
+            #expect(result == .refused("Too many tries. Wait a few minutes and try again."))
+        }
+
+        // MARK: Forgot password
+
+        @Test func forgotPasswordSendsACodeThenSetsTheNewPassword() async {
+            let s = makeSession()
+            #expect(await s.startPasswordReset(baseURL: base, email: "mom@example.com") == .ok)
+            #expect(StubServer.requests.last!.request.url!.absoluteString == "http://server.test/api/v1/auth/password/reset/")
+            StubServer.answer = { _ in (200, ["token": "reset-acct", "account": ["type": "account", "email": "mom@example.com"]]) }
+            let result = await s.finishPasswordReset(baseURL: base, email: "mom@example.com", code: "123456",
+                                                     newPassword: "Brand-New-Pass-77")
+            #expect(result == .signedIn(created: false))
+            let sent = StubServer.requests.last!
+            #expect(sent.request.url!.absoluteString == "http://server.test/api/v1/auth/password/reset/confirm/")
+            #expect(sent.body["code"] as? String == "123456")
+            #expect(sent.body["password"] as? String == "Brand-New-Pass-77")
+            #expect(keychain.read() == "reset-acct")
+        }
+
+        @Test func aSignInAnswerWithoutATokenOrAccountKeepsNothing() async {
+            for answer: [String: Any] in [["token": "", "account": ["email": "a@b.co"]], ["token": "t"], [:]] {
+                StubServer.answer = { _ in (200, answer) }
+                let s = makeSession()
+                let result = await s.signInWithPassword(baseURL: base, email: "a@b.co", password: "Sunny-Snake-42")
+                #expect(result == .failed("Something went wrong. Try again."))
+                #expect(!s.isSignedIn)
+                #expect(keychain.read() == nil)
+            }
+        }
+
+        @Test func noConnectionSaysSo() async {
+            StubServer.answer = { _ in (0, [String: Any]()) }
+            let result = await makeSession().startPasswordReset(baseURL: base, email: "mom@example.com")
+            if case .failed = result {} else { Issue.record("expected a failure, got \(result)") }
+        }
+
         @Test func rightCodeSignsInAndRemembersTheEmail() async {
-            StubServer.answer = { _ in (201, ["token": "acct-token", "created": true,
+            // A log-in code only ever signs in to an existing account.
+            StubServer.answer = { _ in (200, ["token": "acct-token", "created": false,
                                               "account": ["type": "account", "email": "mom@example.com"]]) }
             let s = makeSession()
             let result = await s.verifyEmailCode(baseURL: base, email: "mom@example.com", code: "123456")
-            #expect(result == .signedIn(created: true))
+            #expect(result == .signedIn(created: false))
             #expect(s.hasAccount)
             #expect(s.email == "mom@example.com")
             #expect(keychain.read() == "acct-token")

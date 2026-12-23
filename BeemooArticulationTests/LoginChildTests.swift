@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Testing
 @testable import BeemooArticulation
 
@@ -98,6 +99,33 @@ extension StubServerTests {
             for _ in 0..<30 where importRequest() == nil { try? await Task.sleep(for: .milliseconds(100)) }
             let imported = importRequest()
             #expect((imported?.body["child"] as? [String: Any])?["name"] as? String == "Mia")
+        }
+
+        @Test func signingOutWhileTheChildIsOnItsWayKeepsItOff() async {
+            // Signed out while the account's child is still being fetched: the late answer
+            // belongs to the old sign-in and must not put that child on the phone.
+            let sync = await signIn(accountChildren: [], phoneChild: nil)
+            let reached = OSAllocatedUnfairLock(initialState: false)
+            let release = DispatchSemaphore(value: 0)
+            let leo = serverChild(UUID().uuidString, name: "Leo", level: 4)
+            StubServer.answer = { request in
+                guard request.url!.path.hasSuffix("/children") else { return (200, [String: Any]() as Any) }
+                reached.withLock { $0 = true }          // the request is on its way...
+                _ = release.wait(timeout: .now() + 5)   // ...and held until the test has signed out
+                return (200, [leo] as Any)
+            }
+            let signingIn = Task { await sync.afterAccountSignIn() }
+            // Wait (without blocking) until the request has reached the server.
+            var arrived = false
+            for _ in 0..<100 where !arrived {
+                arrived = reached.withLock { $0 }
+                if !arrived { try? await Task.sleep(for: .milliseconds(20)) }
+            }
+            #expect(arrived)
+            sync.session.forget()
+            release.signal()
+            #expect(await signingIn.value == false)
+            #expect(profiles.profile == nil)
         }
 
         @Test func anEmptyPhoneGetsTheAccountsChild() async {

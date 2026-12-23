@@ -7,8 +7,11 @@ import SwiftUI
 /// "Log in" and "Create your account": how a parent signs into a Beemoo account.
 ///
 /// Laid out after ABCmouse's sign-up page: Beemoo, a title, and rounded option buttons
-/// (Sign in with Apple, Google, then email). Email works by a 6-digit code — the same code
-/// signs in an existing account or creates a new one, so there's no password to remember.
+/// (Sign in with Apple, Google, then email). Apple and Google sign in, or create the account, from
+/// any of these screens. Email (roadmap 2, L1-L3):
+/// - Create your account: email and a password, then the 6-digit code emailed to confirm the email.
+/// - Log in: email, then the password, or "Email me a code instead", or "Forgot password?" (a code
+///   and a new password). Asking for a code never says whether the email has an account.
 /// Under the options: the Terms / Privacy notice and, outside the US, the marketing-email opt-out
 /// box (see the plan doc and TODO.md for the legal review).
 struct AccountFlowView: View {
@@ -37,14 +40,29 @@ struct AccountFlowView: View {
     @Environment(APIClient.self) private var apiClient
     @Environment(AppSync.self) private var appSync
 
-    private enum Step { case choose, email, code }
+    private enum Step { case choose, email, password, code, reset }
     @State private var step: Step = .choose
     @State private var email = ""
     @State private var code = ""
+    /// Create: the chosen password. Log in: the password typed. Only kept on this screen, in memory.
+    @State private var password = ""
+    /// Forgot password: the new one.
+    @State private var newPassword = ""
+    /// Create: the id the server gave this sign-up; it goes back with the code. Replaced only when
+    /// a new code was really sent.
+    @State private var signupId = ""
+    /// What the code on the code screen is for.
+    private enum CodeFor { case logIn, signUp }
+    @State private var codeFor: CodeFor = .logIn
+    /// A short note under the code field, e.g. "Check your email again."
+    @State private var note: String?
+    /// On a create-account screen, the parent chose "Already have an account? Log in".
+    @State private var logInInstead = false
     @State private var optOut = false
     @State private var busy = false
     @State private var error: String?
-    @FocusState private var fieldFocused: Bool
+    enum Field: Hashable { case email, password, newPassword, code }
+    @FocusState private var focusedField: Field?
     /// The random value for this Sign in with Apple attempt (Apple gets its SHA-256).
     @State private var appleNonce = ""
     /// "Sign in again": the device's sign-in when this opened, put back if a different account signs in.
@@ -57,7 +75,7 @@ struct AccountFlowView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.bmCream.ignoresSafeArea()
-                .onTapGesture { fieldFocused = false }
+                .onTapGesture { focusedField = nil }
 
             GeometryReader { geo in
             ScrollView {
@@ -69,12 +87,17 @@ struct AccountFlowView: View {
                     switch step {
                     case .choose: chooseStep
                     case .email: emailStep
+                    case .password: passwordStep
                     case .code: codeStep
+                    case .reset: resetStep
                     }
                 }
                 .padding(.horizontal, 28)
                 .padding(.top, 56)
                 .padding(.bottom, 32)
+                // A tap on empty space closes the keyboard (buttons and fields still get theirs).
+                .contentShape(Rectangle())
+                .onTapGesture { focusedField = nil }
                 // 375 wide inside the padding: Apple's sign-in button can't be wider than that.
                 .frame(maxWidth: 375 + 56)
                 .frame(maxWidth: .infinity)
@@ -109,16 +132,18 @@ struct AccountFlowView: View {
     private var title: String {
         switch mode {
         case .logIn: "Log in"
-        case .createAccount, .required: "Create your account"
+        case .createAccount, .required: logInInstead ? "Log in" : "Create your account"
         case .confirmIdentity: "Sign in again"
         }
     }
 
     private var subtitle: String {
         switch mode {
-        case .logIn: "Use the email or account you signed up with."
-        case .confirmIdentity: "To delete your account, sign in the same way as before."
-        case .createAccount, .required: "Your child's progress is saved to it and comes back on any device."
+        case .logIn: return "Use the email or account you signed up with."
+        case .confirmIdentity: return "To delete your account, sign in the same way as before."
+        case .createAccount, .required:
+            return logInInstead ? "Use the email or account you signed up with."
+                                : "Your child's progress is saved to it and comes back on any device."
         }
     }
 
@@ -147,112 +172,322 @@ struct AccountFlowView: View {
             }
             optionButton("Continue with Email", systemImage: "envelope") { go(.email) }
             errorLine
+            logInInsteadLink
             legalNotice
         }
+    }
+
+    /// Creating an account (any screen that makes one), not logging in.
+    private var creating: Bool {
+        switch mode {
+        case .createAccount, .required: !logInInstead
+        case .logIn, .confirmIdentity: false
+        }
+    }
+
+    /// "Sign in again" knows the account: its email is filled in and can't be changed, so only
+    /// that account can be signed into by email (and no password reset is offered there).
+    private var lockedEmail: String? {
+        guard case .confirmIdentity = mode, let known = previousSignIn?.email, !known.isEmpty else { return nil }
+        return known
+    }
+
+    /// On a create screen: switch to logging in (or back), starting the email part afresh.
+    private func switchToLogIn(_ on: Bool) {
+        logInInstead = on
+        forgetTyped()
+        go(on ? .email : .choose)
+    }
+
+    /// Clears what was typed for an email attempt (when leaving it), so nothing carries over.
+    private func forgetTyped() {
+        password = ""
+        newPassword = ""
+        code = ""
+        signupId = ""
+    }
+
+    @ViewBuilder
+    private var logInInsteadLink: some View {
+        switch mode {
+        case .createAccount, .required:
+            linkButton(logInInstead ? "New to Beemoo? Create an account" : "Already have an account? Log in") {
+                switchToLogIn(!logInInstead)
+            }
+            .font(.nunito(15, weight: .bold))
+        case .logIn, .confirmIdentity:
+            EmptyView()
+        }
+    }
+
+    private var trimmedEmail: String { email.trimmingCharacters(in: .whitespaces) }
+
+    private var isConfirming: Bool {
+        if case .confirmIdentity = mode { return true }
+        return false
     }
 
     private var emailStep: some View {
         VStack(spacing: 14) {
-            heading("What's your email?", "We'll send you a 6-digit code. No password needed.")
+            if creating {
+                heading("Create your account", "Your email and a password for Beemoo.")
+            } else {
+                heading("What's your email?", "The one you use for Beemoo.")
+            }
             TextField("Email address", text: $email)
-                .textContentType(.emailAddress)
+                // .username (with the email keyboard) is what Password AutoFill pairs with the
+                // password on the next screen.
+                .textContentType(.username)
                 .keyboardType(.emailAddress)
+                .disabled(lockedEmail != nil)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .submitLabel(.send)
-                .onSubmit(sendCode)
-                .focused($fieldFocused)
-                .font(.nunito(18, weight: .bold))
-                .padding(.horizontal, 16)
-                .frame(height: 56)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(fieldFocused ? Color.bmBlue : Color.bmNavy09, lineWidth: 2))
+                .submitLabel(creating ? .next : .continue)
+                .onSubmit { if creating { focusedField = .password } else { emailContinue() } }
+                .focused($focusedField, equals: .email)
+                .modifier(FieldStyle(focused: focusedField == .email))
+            if creating {
+                PasswordField(placeholder: "Choose a password", text: $password, isNew: true,
+                              focus: $focusedField, field: .password, onSubmit: emailContinue)
+                Text("At least 8 characters. Not something easy to guess.")
+                    .font(.nunito(13))
+                    .foregroundStyle(Color.bmNavy62)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             errorLine
-            primaryButton("Email me a code", enabled: looksLikeEmail, action: sendCode)
-            legalNotice
+            primaryButton("Continue", enabled: looksLikeEmail && (!creating || password.count >= 8),
+                          action: emailContinue)
+            logInInsteadLink
+            if creating { legalNotice }
         }
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            if let lockedEmail { email = lockedEmail }
+            focusedField = lockedEmail == nil ? .email : (creating ? .password : nil)
+        }
+    }
+
+    private var passwordStep: some View {
+        VStack(spacing: 14) {
+            heading("Enter your password", trimmedEmail)
+            PasswordField(placeholder: "Password", text: $password, isNew: false,
+                          focus: $focusedField, field: .password, onSubmit: logInWithPassword)
+            // Both choices right under the field, so the keyboard never hides them. No "Forgot
+            // password?" while confirming identity: a reset changes the password (and signs out
+            // other devices) before the app could check it's the same account.
+            HStack {
+                linkButton("Email me a code instead", action: sendLogInCode)
+                Spacer(minLength: 12)
+                if lockedEmail == nil, !isConfirming {
+                    linkButton("Forgot password?", action: sendResetCode)
+                }
+            }
+            .font(.nunito(14, weight: .bold))
+            .padding(.top, -8)
+            errorLine
+            primaryButton("Log in", enabled: !password.isEmpty, action: logInWithPassword)
+            .foregroundStyle(Color.bmBlue)
+        }
+        .onAppear { focusedField = .password }
     }
 
     private var codeStep: some View {
         VStack(spacing: 14) {
-            heading("Check your email", "Enter the 6-digit code we sent to \(email.trimmingCharacters(in: .whitespaces)). It works for 15 minutes.")
-            TextField("123456", text: $code)
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.center)
-                .focused($fieldFocused)
-                .font(.baloo2(34))
-                .tracking(8)
-                .frame(height: 64)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(fieldFocused ? Color.bmBlue : Color.bmNavy09, lineWidth: 2))
-                .onChange(of: code) { _, new in
-                    let digits = String(new.filter(\.isNumber).prefix(6))
-                    if digits != new { code = digits }
-                    if digits.count == 6 { verify() }
-                }
+            switch codeFor {
+            case .logIn:
+                heading("Check your email", "If an account exists for \(trimmedEmail), you'll receive a 6-digit code. It works for 15 minutes.")
+            case .signUp:
+                heading("Confirm your email", "Enter the 6-digit code we sent to \(trimmedEmail). It works for 15 minutes. If this email already has a Beemoo account, the email says so instead: go back and log in.")
+            }
+            CodeField(code: $code, focus: $focusedField, onComplete: verify)
+            noteLine
             errorLine
             primaryButton("Continue", enabled: code.count == 6, action: verify)
             HStack(spacing: 16) {
-                Button("Send a new code", action: sendCode)
-                Button("Use a different email") { code = ""; go(.email) }
+                linkButton("Send a new code", action: resend)
+                if lockedEmail == nil {
+                    linkButton("Use a different email") { forgetTyped(); go(.email) }
+                }
             }
             .font(.nunito(14, weight: .bold))
             .foregroundStyle(Color.bmBlue)
-            #if DEBUG
-            Text("Testing: until email sending is set up, the code is in the server log (docker compose logs backend).")
-                .font(.nunito(11))
-                .foregroundStyle(Color.bmNavy50)
-                .multilineTextAlignment(.center)
-            #endif
+            if codeFor == .signUp { logInInsteadLink }
         }
-        .onAppear { fieldFocused = true }
+        .onAppear { focusedField = .code }
+    }
+
+    private var resetStep: some View {
+        VStack(spacing: 14) {
+            heading("Choose a new password", "If an account exists for \(trimmedEmail), you'll receive a 6-digit code. Enter it with your new password. Other devices will be signed out.")
+            CodeField(code: $code, focus: $focusedField, onComplete: { focusedField = .newPassword })
+            PasswordField(placeholder: "New password", text: $newPassword, isNew: true,
+                          focus: $focusedField, field: .newPassword, onSubmit: finishReset)
+            Text("At least 8 characters. Not something easy to guess.")
+                .font(.nunito(13))
+                .foregroundStyle(Color.bmNavy62)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            noteLine
+            errorLine
+            primaryButton("Save and log in", enabled: code.count == 6 && newPassword.count >= 8, action: finishReset)
+            linkButton("Send a new code", action: resendReset)
+                .font(.nunito(14, weight: .bold))
+        }
+        .onAppear { focusedField = .code }
     }
 
     // MARK: - Actions
 
     private var looksLikeEmail: Bool {
-        let e = email.trimmingCharacters(in: .whitespaces)
+        let e = trimmedEmail
         guard let at = e.firstIndex(of: "@") else { return false }
         return e.distance(from: e.startIndex, to: at) > 0 && e[at...].contains(".") && !e.contains(" ")
     }
 
-    private func sendCode() {
+    /// The email screen's Continue: create sends the sign-up; log in asks for the password next.
+    private func emailContinue() {
         guard looksLikeEmail, !busy else { return }
-        busy = true
-        error = nil
-        Task {
-            let result = await appSync.session.startEmailCode(
-                baseURL: apiClient.baseURL, email: email.trimmingCharacters(in: .whitespaces),
+        if creating {
+            guard password.count >= 8 else { return }
+            startSignUp(isResend: false)
+        } else {
+            password = ""
+            go(.password)
+        }
+    }
+
+    /// Create, step 1 (and "Send a new code" on its code screen). The id is only replaced when a
+    /// new code really went out, so a failed resend leaves the last code working.
+    private func startSignUp(isResend: Bool) {
+        guard !busy else { return }
+        run {
+            let result = await appSync.session.startEmailSignUp(
+                baseURL: apiClient.baseURL, email: trimmedEmail, password: password,
                 country: country, marketingOptOut: !inUS && optOut)
             busy = false
             switch result {
-            case .ok, .signedIn: code = ""; go(.code)
-            case .refused(let why), .failed(let why): error = why
+            case .codeSent(let id):
+                signupId = id
+                codeFor = .signUp
+                code = ""
+                if isResend { note = "Check your email again."; focusedField = .code } else { go(.code) }
+            case .refused(let why), .failed(let why):
+                error = why
             }
+        }
+    }
+
+    private func logInWithPassword() {
+        guard !password.isEmpty, !busy else { return }
+        run {
+            let result = await appSync.session.signInWithPassword(
+                baseURL: apiClient.baseURL, email: trimmedEmail, password: password)
+            await handleSignIn(result) { password = "" }
+        }
+    }
+
+    /// Log in, "Email me a code instead" (and "Send a new code" on its code screen).
+    private func sendLogInCode() {
+        guard looksLikeEmail, !busy else { return }
+        let resending = step == .code
+        run {
+            let result = await appSync.session.startEmailCode(baseURL: apiClient.baseURL, email: trimmedEmail)
+            busy = false
+            switch result {
+            case .ok:
+                codeFor = .logIn
+                code = ""
+                if resending { note = "Check your email again."; focusedField = .code } else { go(.code) }
+            case .refused(let why), .failed(let why):
+                error = why
+            case .signedIn:
+                break
+            }
+        }
+    }
+
+    private func resend() {
+        switch codeFor {
+        case .logIn: sendLogInCode()
+        case .signUp: startSignUp(isResend: true)
+        }
+    }
+
+    /// "Forgot password?": emails a code for choosing a new password.
+    private func sendResetCode() {
+        guard looksLikeEmail, !busy, !isConfirming else { return }
+        startReset(resending: false)
+    }
+
+    private func resendReset() { startReset(resending: true) }
+
+    private func startReset(resending: Bool) {
+        run {
+            let result = await appSync.session.startPasswordReset(baseURL: apiClient.baseURL, email: trimmedEmail)
+            busy = false
+            switch result {
+            case .ok:
+                if resending {
+                    code = ""
+                    note = "Check your email again."
+                    focusedField = .code
+                } else {
+                    code = ""
+                    newPassword = ""
+                    go(.reset)
+                }
+            case .refused(let why), .failed(let why):
+                error = why
+            case .signedIn:
+                break
+            }
+        }
+    }
+
+    private func finishReset() {
+        guard code.count == 6, newPassword.count >= 8, !busy else { return }
+        run {
+            let result = await appSync.session.finishPasswordReset(
+                baseURL: apiClient.baseURL, email: trimmedEmail, code: code, newPassword: newPassword)
+            await handleSignIn(result) { }
         }
     }
 
     private func verify() {
         guard code.count == 6, !busy else { return }
+        run {
+            let result: BackendSession.CodeResult
+            switch codeFor {
+            case .logIn:
+                result = await appSync.session.verifyEmailCode(baseURL: apiClient.baseURL, email: trimmedEmail, code: code)
+            case .signUp:
+                result = await appSync.session.confirmEmailSignUp(
+                    baseURL: apiClient.baseURL, email: trimmedEmail, code: code, signupId: signupId)
+            }
+            await handleSignIn(result) { code = "" }
+        }
+    }
+
+    /// Starts a server call: busy, last message cleared.
+    private func run(_ work: @escaping @MainActor () async -> Void) {
+        guard !busy else { return }
         busy = true
         error = nil
-        Task {
-            let result = await appSync.session.verifyEmailCode(
-                baseURL: apiClient.baseURL, email: email.trimmingCharacters(in: .whitespaces), code: code)
-            switch result {
-            case .signedIn:
-                await finishSignIn()
-            case .refused(let why), .failed(let why):
-                busy = false
-                code = ""
-                error = why
-            case .ok:
-                busy = false
-            }
+        note = nil
+        Task { await work() }
+    }
+
+    /// After any email sign-in call. `onRefused` clears what has to be typed again.
+    private func handleSignIn(_ result: BackendSession.CodeResult, onRefused: () -> Void) async {
+        switch result {
+        case .signedIn:
+            password = ""
+            newPassword = ""
+            await finishSignIn()
+        case .refused(let why), .failed(let why):
+            busy = false
+            onRefused()
+            error = why
+        case .ok:
+            busy = false
         }
     }
 
@@ -386,7 +621,7 @@ struct AccountFlowView: View {
             if result == .sameAccount {
                 onDone(true)
             } else {
-                code = ""
+                forgetTyped()
                 go(.choose)
                 error = "That's a different account. Sign in as \(previous.email.map(BackendSession.mask) ?? "before")."
             }
@@ -394,11 +629,19 @@ struct AccountFlowView: View {
         }
         await appSync.afterAccountSignIn()
         busy = false
+        // Signed out again meanwhile (e.g. the server refused the new sign-in): not done.
+        guard appSync.session.isSignedIn else {
+            forgetTyped()
+            go(.choose)
+            error = "That sign-in didn't complete. Try again."
+            return
+        }
         onDone(true)
     }
 
     private func go(_ next: Step) {
         error = nil
+        note = nil
         withAnimation(.easeInOut(duration: BM.transitionDuration)) { step = next }
     }
 
@@ -418,7 +661,42 @@ struct AccountFlowView: View {
             }
             .accessibilityLabel("Close")
         } else {
-            ChunkyBackButton { go(step == .code ? .email : .choose) }
+            ChunkyBackButton {
+                let back = previousStep
+                if back == .choose || (step == .code && codeFor == .signUp) { forgetTyped() }
+                go(back)
+            }
+        }
+    }
+
+    /// Where the back button goes from each step.
+    private var previousStep: Step {
+        switch step {
+        case .choose, .email: .choose
+        case .password: .email
+        case .code: codeFor == .signUp ? .email : .password
+        case .reset: .password
+        }
+    }
+
+    /// A blue text link whose whole 44-point-high area can be tapped.
+    private func linkButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .foregroundStyle(Color.bmBlue)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var noteLine: some View {
+        if let note {
+            Text(note)
+                .font(.nunito(14, weight: .bold))
+                .foregroundStyle(Color(hex: "2E7D32"))
+                .multilineTextAlignment(.center)
         }
     }
 
@@ -525,5 +803,94 @@ struct AccountFlowView: View {
             }
         }
         .padding(.top, 6)
+    }
+}
+
+/// The white rounded look shared by the text fields here.
+private struct FieldStyle: ViewModifier {
+    let focused: Bool
+    func body(content: Content) -> some View {
+        content
+            .font(.nunito(18, weight: .bold))
+            // The field is always white: keep the text dark in Dark Mode too.
+            .foregroundStyle(Color.bmNavy)
+            .padding(.horizontal, 16)
+            .frame(height: 56)
+            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(focused ? Color.bmBlue : Color.bmNavy09, lineWidth: 2))
+    }
+}
+
+/// A password field with a show/hide button. `isNew` marks a new password for Password AutoFill
+/// (iOS may suggest a strong one; saving it to the parent's passwords needs the app's associated
+/// domain, not set up yet). The typed password is never shortened or stored here.
+private struct PasswordField: View {
+    let placeholder: String
+    @Binding var text: String
+    let isNew: Bool
+    var focus: FocusState<AccountFlowView.Field?>.Binding
+    let field: AccountFlowView.Field
+    let onSubmit: () -> Void
+    @State private var shown = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if shown {
+                    TextField(placeholder, text: $text)
+                } else {
+                    SecureField(placeholder, text: $text)
+                }
+            }
+            .textContentType(isNew ? .newPassword : .password)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .onSubmit(onSubmit)
+            .focused(focus, equals: field)
+            Button { shown.toggle() } label: {
+                Image(systemName: shown ? "eye.slash" : "eye")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.bmNavy62)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(shown ? "Hide password" : "Show password")
+        }
+        .modifier(FieldStyle(focused: focus.wrappedValue == field))
+        // Leaving the app (e.g. to Mail for the code): hide a shown password again.
+        .onChange(of: scenePhase) { _, phase in if phase != .active { shown = false } }
+    }
+}
+
+/// The 6-digit code field: digits only; `onComplete` when all six are in.
+private struct CodeField: View {
+    @Binding var code: String
+    var focus: FocusState<AccountFlowView.Field?>.Binding
+    let onComplete: () -> Void
+
+    var body: some View {
+        TextField("123456", text: $code)
+            .textContentType(.oneTimeCode)
+            .keyboardType(.numberPad)
+            .multilineTextAlignment(.center)
+            .focused(focus, equals: .code)
+            .font(.baloo2(34))
+            .foregroundStyle(Color.bmNavy)
+            .tracking(8)
+            .frame(height: 64)
+            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16)
+                .strokeBorder(focus.wrappedValue == .code ? Color.bmBlue : Color.bmNavy09, lineWidth: 2))
+            .onChange(of: code) { _, new in
+                // Only 0-9 (other scripts' digits don't match the emailed code).
+                let digits = String(new.filter { $0.isASCII && $0.isNumber }.prefix(6))
+                if digits != new { code = digits; return }   // runs again with the cleaned value
+                if digits.count == 6 { onComplete() }
+            }
+            .accessibilityLabel("6-digit code")
     }
 }

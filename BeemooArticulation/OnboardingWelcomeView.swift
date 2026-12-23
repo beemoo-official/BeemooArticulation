@@ -7,7 +7,8 @@ struct OnboardingWelcomeView: View {
     @Binding var name: String
     let onStart: () -> Void
     let onHaveAccount: () -> Void
-    let onBack: () -> Void
+    /// nil: no back button (signed in already: there's no welcome page to go back to).
+    let onBack: (() -> Void)?
     let onContinue: () -> Void
 
     @FocusState private var nameFocused: Bool
@@ -54,9 +55,11 @@ struct OnboardingWelcomeView: View {
 
                 if enteringName {
                     HStack {
-                        ChunkyBackButton {
-                            nameFocused = false
-                            onBack()
+                        if let onBack {
+                            ChunkyBackButton {
+                                nameFocused = false
+                                onBack()
+                            }
                         }
                         Spacer()
                     }

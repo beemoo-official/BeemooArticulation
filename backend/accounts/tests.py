@@ -1,5 +1,9 @@
-"""Tests for parent sign-up, sign-in, sign-out and "who's signed in" (plan step 9)."""
+"""Tests for parent sign-up, sign-in, sign-out and "who's signed in" (plan step 9; sign-up goes through
+the emailed confirmation code since roadmap 2, step L1)."""
+import re
+
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
@@ -17,9 +21,20 @@ class AuthTestCase(TestCase):
         self.client = APIClient()
 
     def signup(self, **extra):
+        """Sign up and enter the emailed code. Returns the code step's answer, or the sign-up
+        step's when no code was sent (refused, or the email already has an account)."""
         data = {"email": "parent@example.com", "password": GOOD_PASSWORD, "country": "US"}
         data.update(extra)
-        return self.client.post("/api/v1/auth/signup/", data, format="json")
+        sent = mail.outbox[-1] if mail.outbox else None
+        r = self.client.post("/api/v1/auth/email/signup/", data, format="json")
+        if r.status_code != 200 or not mail.outbox or mail.outbox[-1] is sent:
+            return r
+        found = re.search(r"\b(\d{3}) (\d{3})\b", mail.outbox[-1].body)
+        if not found:
+            return r
+        return self.client.post("/api/v1/auth/email/signup/confirm/",
+                                {"email": data["email"].strip().lower(), "code": found.group(1) + found.group(2),
+                                 "signupId": r.data["signupId"]}, format="json")
 
     def signin(self, email="parent@example.com", password=GOOD_PASSWORD, **extra):
         return self.client.post("/api/v1/auth/signin/", {"email": email, "password": password, **extra}, format="json")
@@ -45,11 +60,12 @@ class SignUpTests(AuthTestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(User.objects.get().email, "parent@example.com")
 
-    def test_duplicate_email_refused_even_with_different_capitals(self):
+    def test_duplicate_email_gets_the_owner_a_note_not_a_second_account(self):
         self.signup()
         r = self.signup(email="PARENT@example.com")
-        self.assertEqual(r.status_code, 400)
-        self.assertIn("email", r.data)
+        self.assertEqual(r.status_code, 200)       # the same answer as for a new email
+        self.assertNotIn("token", r.data)
+        self.assertEqual(mail.outbox[-1].subject, "You already have a Beemoo account")
         self.assertEqual(User.objects.count(), 1)
 
     def test_bad_email_refused(self):
@@ -158,10 +174,12 @@ class SignOutAndMeTests(AuthTestCase):
 
 @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
 class ThrottleTests(AuthTestCase):
-    def test_too_many_sign_in_attempts_are_slowed_down(self):
-        codes = [self.signin(password=f"Guess-{i}-xx").status_code for i in range(11)]
+    def test_too_many_sign_in_attempts_from_one_address_are_slowed_down(self):
+        # A different email each time, so only the per-address limit (10 a minute) can stop the 11th.
+        codes = [self.signin(email=f"p{i}@example.com", password=f"Guess-{i}-xx").status_code for i in range(11)]
         self.assertEqual(codes[:10], [400] * 10)
         self.assertEqual(codes[10], 429)
+        self.assertIn("throttled", str(self.signin(email="p0@example.com").data["detail"]).lower())
 
 
 class ExistingEndpointsTests(AuthTestCase):

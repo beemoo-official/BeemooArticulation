@@ -82,6 +82,43 @@ extension StubServerTests {
             #expect(StubServer.requests.isEmpty)
         }
 
+        // Right after "Try It FREE!": the purchase itself means an account is needed, even when
+        // StoreKit's list of what this Apple ID owns comes back empty (it did, and the account
+        // screens were skipped).
+        @Test func aPurchaseJustMadeNeedsAnAccountEvenIfStoreKitSaysNothing() async {
+            let sync = makeSync(transactions: [])
+            StubServer.answer = { _ in (200, ["account": NSNull()]) }
+            await subscribed(false) { await sync.runAccountCheck(justPurchased: "signed.new") }
+            #expect(sync.accountCheck == .createAccount)
+            let sent = StubServer.requests.last!
+            #expect(sent.request.url!.path.hasSuffix("/api/v1/purchases/apple/account"))
+            #expect(sent.body["signedTransaction"] as? String == "signed.new")
+        }
+
+        @Test func aPurchaseJustMadeNeedsAnAccountEvenIfTheServerIsDown() async {
+            let sync = makeSync(transactions: [])
+            StubServer.answer = { _ in (500, [String: Any]()) }
+            await subscribed(false) { await sync.runAccountCheck(justPurchased: "signed.new") }
+            #expect(sync.accountCheck == .createAccount)
+        }
+
+        @Test func aPurchaseJustMadeIsLinkedToTheAccountOnceSignedIn() async {
+            let sync = makeSync(transactions: [])
+            StubServer.answer = { _ in (200, ["account": NSNull()]) }
+            await subscribed(false) { await sync.runAccountCheck(justPurchased: "signed.new") }
+            StubServer.answer = { request in
+                request.url!.path.hasSuffix("/children") ? (200, [Any]() as Any)
+                    : (200, ["token": "t1", "premium": ["active": true],
+                             "account": ["type": "account", "email": "a@b.co"]] as Any)
+            }
+            _ = await sync.session.verifyEmailCode(baseURL: URL(string: "http://server.test")!, email: "a@b.co", code: "123456")
+            StubServer.requests = []
+            await sync.afterAccountSignIn()
+            let recorded = StubServer.requests.first { $0.request.url!.path.hasSuffix("/api/v1/purchases/apple") }
+            #expect(recorded?.body["signedTransaction"] as? String == "signed.new")
+            #expect(sync.accountCheck == nil)
+        }
+
         @Test func signedInPhonesSkipTheCheck() async {
             let sync = makeSync()
             StubServer.answer = { _ in (200, ["token": "t1", "account": ["type": "account", "email": "a@b.co"]]) }

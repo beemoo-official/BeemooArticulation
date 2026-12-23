@@ -114,44 +114,109 @@ final class BackendSession {
         return .noAccount
     }
 
-    // MARK: Email code (sign in, or create the account if the email is new)
+    // MARK: Email accounts (roadmap 2, L1-L3): a password, or a 6-digit code
 
     enum CodeResult: Equatable {
+        /// The email was sent (a code, or a note if there's no account to send one for).
         case ok
         case signedIn(created: Bool)
         case refused(String)
         case failed(String)
     }
 
-    /// Emails a 6-digit code. `country` and `marketingOptOut` only matter if this creates an account.
-    func startEmailCode(baseURL: URL, email: String, country: String, marketingOptOut: Bool) async -> CodeResult {
-        let (status, json) = await post(baseURL, "api/v1/auth/email/start/", [
-            "email": email, "country": country, "marketingOptOut": marketingOptOut,
-            "deviceName": UIDevice.current.name,
+    enum SignUpResult: Equatable {
+        /// A code is on its way. `signupId` goes back with the code: only this phone can use it.
+        case codeSent(signupId: String)
+        case refused(String)
+        case failed(String)
+    }
+
+    /// Create account, step 1: the email and the chosen password. The server emails a code to
+    /// confirm the email; the account is made at step 2. (An email that already has an account
+    /// gets a note saying so instead, and the answer here looks the same.)
+    func startEmailSignUp(baseURL: URL, email: String, password: String,
+                          country: String, marketingOptOut: Bool) async -> SignUpResult {
+        let (status, json) = await post(baseURL, "api/v1/auth/email/signup/", [
+            "email": email, "password": password, "country": country,
+            "marketingOptOut": marketingOptOut, "deviceName": UIDevice.current.name,
         ])
-        switch status {
-        case 200: return .ok
-        case 400: return .refused(Self.firstError(json) ?? "Check the email address.")
-        case 429: return .refused(json["detail"] as? String ?? "Too many tries. Wait a little and try again.")
-        case 0: return .failed("Couldn't reach the server. Check the connection.")
-        default: return .failed("Something went wrong (\(status)). Try again.")
+        if status == 200 {
+            guard let id = json["signupId"] as? String, !id.isEmpty else { return .failed("Something went wrong. Try again.") }
+            return .codeSent(signupId: id)
+        }
+        switch Self.problem(status, json) {
+        case .refused(let why): return .refused(why)
+        case .failed(let why): return .failed(why)
+        default: return .failed("Something went wrong. Try again.")
         }
     }
 
+    /// Create account, step 2: the emailed code and the id from step 1. Signs in.
+    func confirmEmailSignUp(baseURL: URL, email: String, code: String, signupId: String) async -> CodeResult {
+        let (status, json) = await post(baseURL, "api/v1/auth/email/signup/confirm/",
+                                        ["email": email, "code": code, "signupId": signupId])
+        return signedIn(status, json, email: email)
+    }
+
+    /// Log in with email and password.
+    func signInWithPassword(baseURL: URL, email: String, password: String) async -> CodeResult {
+        let (status, json) = await post(baseURL, "api/v1/auth/signin/", [
+            "email": email, "password": password, "deviceName": UIDevice.current.name,
+        ])
+        return signedIn(status, json, email: email)
+    }
+
+    /// Log in, "Email me a code". Only an existing account gets a code (never creates one).
+    func startEmailCode(baseURL: URL, email: String) async -> CodeResult {
+        let (status, json) = await post(baseURL, "api/v1/auth/email/start/",
+                                        ["email": email, "deviceName": UIDevice.current.name])
+        return status == 200 ? .ok : Self.problem(status, json)
+    }
+
+    /// Log in with the emailed code.
     func verifyEmailCode(baseURL: URL, email: String, code: String) async -> CodeResult {
         let (status, json) = await post(baseURL, "api/v1/auth/email/verify/", ["email": email, "code": code])
+        return signedIn(status, json, email: email)
+    }
+
+    /// Forgot password, step 1: emails a code if the email has an account.
+    func startPasswordReset(baseURL: URL, email: String) async -> CodeResult {
+        let (status, json) = await post(baseURL, "api/v1/auth/password/reset/",
+                                        ["email": email, "deviceName": UIDevice.current.name])
+        return status == 200 ? .ok : Self.problem(status, json)
+    }
+
+    /// Forgot password, step 2: the emailed code and the new password. Signs in (and the server
+    /// signs out every other device).
+    func finishPasswordReset(baseURL: URL, email: String, code: String, newPassword: String) async -> CodeResult {
+        let (status, json) = await post(baseURL, "api/v1/auth/password/reset/confirm/", [
+            "email": email, "code": code, "password": newPassword, "deviceName": UIDevice.current.name,
+        ])
+        return signedIn(status, json, email: email)
+    }
+
+    /// A sign-in answer: keeps the new sign-in, or says what went wrong.
+    private func signedIn(_ status: Int, _ json: [String: Any], email: String) -> CodeResult {
+        guard status == 200 || status == 201 else { return Self.problem(status, json) }
+        // Nothing is kept unless the answer really is a sign-in.
+        guard let token = json["token"] as? String, !token.isEmpty, json["account"] is [String: Any] else {
+            return .failed("Something went wrong. Try again.")
+        }
+        let account = json["account"] as? [String: Any]
+        store(token: token, account: account,
+              appAccountToken: account?["appAccountToken"] as? String,
+              email: account?["email"] as? String ?? email)
+        return .signedIn(created: json["created"] as? Bool ?? false)
+    }
+
+    /// What to tell the parent when the server didn't say yes.
+    private static func problem(_ status: Int, _ json: [String: Any]) -> CodeResult {
         switch status {
-        case 200, 201:
-            guard let token = json["token"] as? String else { return .failed("No token in the answer") }
-            let account = json["account"] as? [String: Any]
-            store(token: token, account: account,
-                  appAccountToken: account?["appAccountToken"] as? String,
-                  email: account?["email"] as? String ?? email)
-            return .signedIn(created: json["created"] as? Bool ?? false)
-        case 400: return .refused(json["detail"] as? String ?? Self.firstError(json) ?? "That code isn't right.")
-        case 429: return .refused("Too many tries. Wait a little and try again.")
+        case 400: return .refused(json["detail"] as? String ?? firstError(json) ?? "Check what you typed and try again.")
+        case 429: return .refused(json["detail"] as? String ?? "Too many tries. Wait a little and try again.")
+        case 503: return .failed(json["detail"] as? String ?? "We couldn't send the email just now. Try again in a moment.")
         case 0: return .failed("Couldn't reach the server. Check the connection.")
-        default: return .failed("Something went wrong (\(status)). Try again.")
+        default: return .failed("Something went wrong. Try again in a moment.")
         }
     }
 
@@ -170,7 +235,7 @@ final class BackendSession {
         ])
         switch status {
         case 200, 201:
-            guard let token = json["token"] as? String else { return .failed("No token in the answer") }
+            guard let token = json["token"] as? String, !token.isEmpty else { return .failed("Something went wrong. Try again.") }
             let account = json["account"] as? [String: Any]
             store(token: token, account: account,
                   appAccountToken: account?["appAccountToken"] as? String,
@@ -183,7 +248,7 @@ final class BackendSession {
         case 400, 403: return .refused(json["detail"] as? String ?? "Apple sign-in didn't work. Try again.")
         case 429: return .refused("Too many tries. Wait a little and try again.")
         case 0: return .failed("Couldn't reach the server. Check the connection.")
-        default: return .failed("Something went wrong (\(status)). Try again.")
+        default: return .failed("Something went wrong. Try again in a moment.")
         }
     }
 
@@ -198,7 +263,7 @@ final class BackendSession {
         ])
         switch status {
         case 200, 201:
-            guard let token = json["token"] as? String else { return .failed("No token in the answer") }
+            guard let token = json["token"] as? String, !token.isEmpty else { return .failed("Something went wrong. Try again.") }
             let account = json["account"] as? [String: Any]
             store(token: token, account: account,
                   appAccountToken: account?["appAccountToken"] as? String,
@@ -207,7 +272,7 @@ final class BackendSession {
         case 400, 403, 503: return .refused(json["detail"] as? String ?? "Google sign-in didn't work. Try again.")
         case 429: return .refused("Too many tries. Wait a little and try again.")
         case 0: return .failed("Couldn't reach the server. Check the connection.")
-        default: return .failed("Something went wrong (\(status)). Try again.")
+        default: return .failed("Something went wrong. Try again in a moment.")
         }
     }
 
@@ -406,11 +471,12 @@ final class BackendSession {
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, json)
     }
 
-    /// The first field error in a Django REST Framework answer, e.g. {"email": ["Enter a valid email address."]}.
+    /// The field errors in a Django REST Framework answer, e.g. {"password": ["This password is too
+    /// short.", "This password is too common."]}: the password's first (it's the one being typed),
+    /// all of one field's messages together. Never the machine-readable "code".
     private static func firstError(_ json: [String: Any]) -> String? {
-        for value in json.values {
-            if let list = value as? [String], let first = list.first { return first }
-            if let text = value as? String { return text }
+        for key in ["password", "email", "code"] + json.keys.sorted() where key != "detail" {
+            if let list = json[key] as? [String], !list.isEmpty { return list.joined(separator: " ") }
         }
         return nil
     }

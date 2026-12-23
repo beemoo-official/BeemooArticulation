@@ -3,8 +3,12 @@ from datetime import timedelta
 import logging
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model
-from django.db import IntegrityError, transaction
+from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
+import hashlib
+import secrets
+
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from rest_framework import permissions, status
 from rest_framework.response import Response
@@ -13,21 +17,25 @@ from rest_framework.views import APIView
 
 from .apple_account import AppleNotConfigured, AppleProofError, verify_notification, verify_signed_transaction
 from .subscriptions import apply_transaction, from_ms
-from .emails import send_sign_in_email
-from .models import (AppAccountToken, AppleSubscription, AuthToken, EmailSignInCode, SignInIdentity,
+from .emails import (send_account_closed_email, send_account_exists_email, send_code_email,
+                     send_no_account_email)
+from .models import (AppAccountToken, AppleSubscription, AuthCounter, AuthToken, EmailSignInCode, SignInIdentity,
                      SubscriptionLink)
 from .serializers import (
     AppleSignInSerializer,
     DeleteAccountSerializer,
     GoogleSignInSerializer,
     AppleTransactionSerializer,
-    EmailCodeStartSerializer,
     EmailCodeVerifySerializer,
-    EmailLinkVerifySerializer,
+    EmailOnlySerializer,
+    EmailSignUpSerializer,
+    PasswordResetSerializer,
+    SignUpConfirmSerializer,
     SignInSerializer,
-    SignUpSerializer,
     account_payload,
     mask_email,
+    normalize_email,
+    valid_email,
     premium_payload,
 )
 from .services import create_parent, find_parent
@@ -40,49 +48,290 @@ User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
-class SignUpView(APIView):
-    """POST /api/v1/auth/signup/ — create a parent account and sign this device in."""
+# --- Email accounts: password, or a 6-digit code (roadmap 2, steps L1, L2, L6, L10, L11) ---------
+#
+# Apple and Google sign in, or create the account, from any screen (views further down). An email
+# account has a password and a confirmed email: it's created only when the code emailed at sign-up
+# is entered, on the phone that started the sign-up. Logging in takes the password or an emailed
+# code. Every endpoint that emails something gives the same answer whatever the email, and does
+# roughly the same work (one password hash at sign-up, one email in every case), so none of them
+# tells a stranger who has an account; the email itself says what happened (a code, or a notice).
 
+SENT = {"sent": True, "expiresInMinutes": EmailSignInCode.LIFETIME_MINUTES}
+CODE_REFUSED = {"detail": "That code isn't right or has expired. Ask for a new one.", "code": "invalid_code"}
+WRONG_LOGIN = {"detail": "That email or password isn't right.", "code": "invalid_credentials"}
+EMAIL_FAILED = {"detail": "We couldn't send the email just now. Try again in a moment.", "code": "email_failed"}
+TOO_MANY_EMAILS = {"detail": "Too many emails asked for. Try again in an hour.", "code": "too_many_codes"}
+TOO_MANY_TRIES = {"detail": "Too many tries. Wait a few minutes and try again.", "code": "too_many_tries"}
+
+MAX_EMAILS_PER_ADDRESS_PER_HOUR = 5
+MAX_PASSWORD_FAILURES = 10           # per email, then a wait
+PASSWORD_FAILURE_WINDOW = 15 * 60    # seconds
+
+
+def _counter_key(kind: str, email: str) -> str:
+    """A fixed-length key: any length of email fits, and the raw address isn't stored."""
+    return f"{kind}:{hashlib.sha256(email.encode()).hexdigest()}"
+
+
+def _emails_key(email):
+    return _counter_key("emails", email)
+
+
+def _password_failures_key(email):
+    return _counter_key("password-attempts", email)
+
+
+def _email_allowed(email: str) -> bool:
+    """At most five emails an hour to one address, whatever they are (codes or notices)."""
+    return AuthCounter.bump(_emails_key(email), 3600) <= MAX_EMAILS_PER_ADDRESS_PER_HOUR
+
+
+def _one_at_a_time(email: str):
+    """Inside a transaction: waits for this email's turn and holds it until the transaction ends
+    (a PostgreSQL advisory lock). Every email sign-in request (sign up, codes, password, reset) and
+    account deletion takes the turn first, before any row lock or counter, so two of them can never
+    wait on each other (a deadlock) and none can slip in between another's check and change. Never
+    held while an email is being sent. Apple and Google sign-in don't take it yet (roadmap step L7)."""
+    if connection.vendor != "postgresql":
+        return   # SQLite (local fallback) runs one write at a time anyway
+    number = int.from_bytes(hashlib.sha256(email.encode()).digest()[:8], "big", signed=True)
+    with connection.cursor() as c:
+        c.execute("SELECT pg_advisory_xact_lock(%s)", [number])
+
+
+def _deliver_code(row, code, deliver_to: str) -> Response:
+    """Sends a code issued under `row.email`'s turn, to the account's own address. It starts
+    working (and replaces older ones) only once the email has gone out; if sending fails, the code
+    the parent already has keeps working."""
+    try:
+        send_code_email(deliver_to, code, row.purpose)
+    except Exception:
+        logger.exception("Couldn't send a %s code", row.purpose)
+        EmailSignInCode.objects.filter(pk=row.pk).delete()
+        return Response(EMAIL_FAILED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    with transaction.atomic():
+        _one_at_a_time(row.email)
+        row.mark_sent()
+    return Response(SENT)
+
+
+def _send_notice(send, email: str) -> Response:
+    try:
+        send(email)
+    except Exception:
+        logger.exception("Couldn't send a sign-in notice")
+        return Response(EMAIL_FAILED, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response(SENT)
+
+
+class EmailAuthView(APIView):
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "auth"
+
+
+class EmailSignUpView(EmailAuthView):
+    """POST /api/v1/auth/email/signup/ — email + password (+ country, marketing choice). Emails a
+    code to confirm the address and answers with a `signupId` for this phone; the account is
+    created when the code and that id come back (/auth/email/signup/confirm/). If the email already
+    has an account, it gets a note saying so instead, and the answer here looks the same."""
 
     def post(self, request):
-        s = SignUpSerializer(data=request.data)
+        s = EmailSignUpSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        try:
-            with transaction.atomic():
-                user = create_parent(d["email"], d["password"], d["country"], d["marketingOptOut"])
-                _, key = AuthToken.issue(user, d["deviceName"])
-        except IntegrityError:
-            # Two sign-ups with the same email at the same moment: the second loses.
-            return Response({"email": ["An account with this email already exists."]},
-                            status=status.HTTP_400_BAD_REQUEST)
-        return Response({"token": key, "account": account_payload(user)}, status=status.HTTP_201_CREATED)
+        signup_id = secrets.token_urlsafe(32)
+        password_hash = make_password(d["password"])   # always, so every case takes about as long
+        with transaction.atomic():
+            _one_at_a_time(d["email"])
+            if not _email_allowed(d["email"]):
+                return Response(TOO_MANY_EMAILS, status=status.HTTP_429_TOO_MANY_REQUESTS)
+            user = find_parent(d["email"])
+            if user is None:
+                row, code = EmailSignInCode.issue(
+                    d["email"], EmailSignInCode.Purpose.SIGN_UP, signup_id=signup_id,
+                    password_hash=password_hash, country=d["country"],
+                    marketing_opt_out=d["marketingOptOut"], device_name=d["deviceName"])
+        if user is None:
+            r = _deliver_code(row, code, d["email"])
+        else:
+            notice = send_account_exists_email if user.is_active else send_account_closed_email
+            r = _send_notice(notice, user.email)
+        if r.status_code == 200:
+            r.data = {**SENT, "signupId": signup_id}
+        return r
 
 
-class SignInView(APIView):
-    """POST /api/v1/auth/signin/ — email and password; returns a new token for this device."""
+class EmailCodeStartView(EmailAuthView):
+    """POST /api/v1/auth/email/start/ — Log in, "Email me a code". Emails a code if the email has
+    an account, otherwise a note saying there isn't one (never creates one)."""
 
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
+    purpose = EmailSignInCode.Purpose.LOG_IN
+
+    def post(self, request):
+        s = EmailOnlySerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        with transaction.atomic():
+            _one_at_a_time(d["email"])
+            if not _email_allowed(d["email"]):
+                return Response(TOO_MANY_EMAILS, status=status.HTTP_429_TOO_MANY_REQUESTS)
+            user = find_parent(d["email"])
+            if user is not None and user.is_active:
+                row, code = EmailSignInCode.issue(d["email"], self.purpose, device_name=d["deviceName"])
+        if user is None:
+            return _send_notice(send_no_account_email, d["email"])
+        if not user.is_active:
+            return _send_notice(send_account_closed_email, user.email)
+        return _deliver_code(row, code, user.email)   # to the account's own address
+
+
+class PasswordResetStartView(EmailCodeStartView):
+    """POST /api/v1/auth/password/reset/ — Forgot password. Emails a code if the email has an
+    account, otherwise a note saying there isn't one."""
+
+    purpose = EmailSignInCode.Purpose.RESET
+
+
+def _use_code(email: str, code: str, purpose: str, signup_id: str = "") -> EmailSignInCode | None:
+    """The code row `code` opens, or None. Call inside a transaction, after _one_at_a_time(email)
+    and locking the account if there is one (find_parent(lock=True)).
+    Log in and reset: the newest sent code of that purpose. Sign up: the one for this `signup_id`.
+    A wrong code counts as a guess; five retire it."""
+    rows = EmailSignInCode.objects.select_for_update().filter(
+        email=email, purpose=purpose, used_at__isnull=True, sent_at__isnull=False)
+    if purpose == EmailSignInCode.Purpose.SIGN_UP:
+        rows = rows.filter(signup_hash=EmailSignInCode.hash_signup_id(signup_id))
+    row = rows.order_by("-created", "-pk").first()
+    if row is None or not row.usable:
+        return None
+    if not row.code_matches(code):
+        row.wrong_guess()
+        return None
+    return row
+
+
+def _signed_in(user, device_name, created=None):
+    """The answer for a successful sign-in. Call inside the transaction that checked the sign-in."""
+    _, key = AuthToken.issue(user, device_name)
+    body = {"token": key, "account": account_payload(user)}
+    if created is None:
+        return Response(body)
+    body["created"] = created
+    return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class EmailCodeVerifyView(EmailAuthView):
+    """POST /api/v1/auth/email/verify/ — Log in with the emailed code (email + 6 digits). Only log-in
+    codes work here, so this never creates an account."""
+
+    def post(self, request):
+        s = EmailCodeVerifySerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        with transaction.atomic():
+            _one_at_a_time(d["email"])
+            user = find_parent(d["email"], lock=True)
+            if user is None or not user.is_active:
+                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
+            row = _use_code(d["email"], d["code"], EmailSignInCode.Purpose.LOG_IN)
+            if row is None:
+                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
+            row.use()
+            return _signed_in(user, row.device_name, created=False)
+
+
+class SignUpConfirmView(EmailAuthView):
+    """POST /api/v1/auth/email/signup/confirm/ — email, the emailed code and the `signupId` from
+    /auth/email/signup/. Creates the account with the password chosen on this phone."""
+
+    def post(self, request):
+        s = SignUpConfirmSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        with transaction.atomic():
+            _one_at_a_time(d["email"])
+            user = find_parent(d["email"], lock=True)   # made meanwhile with Apple or Google?
+            row = _use_code(d["email"], d["code"], EmailSignInCode.Purpose.SIGN_UP, d["signupId"])
+            if row is None:
+                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
+            password_hash = row.password_hash
+            row.use()
+            created = False
+            if user is None:
+                try:
+                    with transaction.atomic():
+                        user = create_parent(row.email, None, row.country, row.marketing_opt_out)
+                        user.password = password_hash
+                        user.save(update_fields=["password"])
+                    created = True
+                except IntegrityError:
+                    user = find_parent(row.email, lock=True)   # made a moment ago
+            # Other sign-ups for this email can't be used any more: the account exists now.
+            EmailSignInCode.objects.filter(email=row.email, purpose=EmailSignInCode.Purpose.SIGN_UP,
+                                           used_at__isnull=True).update(used_at=timezone.now(), password_hash="")
+            # An account made meanwhile (with Apple or Google): the code proved the email, so sign
+            # in to it; its password is left as it is.
+            if user is None or not user.is_active:
+                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
+            return _signed_in(user, row.device_name, created=created)
+
+
+class SignInView(EmailAuthView):
+    """POST /api/v1/auth/signin/ — Log in with email and password. The same answer for a wrong
+    password and an unknown email; after ten tries for one email in 15 minutes, a wait.
+
+    Each try is counted before the password is checked, so tries at the same moment can't get past
+    the limit; a successful one clears the count. The check runs with the account locked, so a
+    password reset can't land between checking the old password and signing in with it."""
 
     def post(self, request):
         s = SignInSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.validated_data
-        user = authenticate(request, username=d["email"], password=d["password"])
-        if user is None:
-            # Same answer for an unknown email and a wrong password, so nobody can use
-            # this to find out which emails have accounts.
-            return Response({"detail": "Email or password is incorrect.", "code": "invalid_credentials"},
-                            status=status.HTTP_400_BAD_REQUEST)
-        _, key = AuthToken.issue(user, d["deviceName"])
-        return Response({"token": key, "account": account_payload(user)})
+        attempts_key = _password_failures_key(d["email"])
+        with transaction.atomic():
+            _one_at_a_time(d["email"])   # known and unknown emails wait alike
+            if AuthCounter.bump(attempts_key, PASSWORD_FAILURE_WINDOW) > MAX_PASSWORD_FAILURES:
+                return Response(TOO_MANY_TRIES, status=status.HTTP_429_TOO_MANY_REQUESTS)
+            user = find_parent(d["email"], lock=True)
+            if user is None:
+                make_password(d["password"])   # the same work as a real check, so the answer takes as long
+                ok = False
+            else:
+                ok = user.check_password(d["password"]) and user.is_active   # may update an old hash, under the lock
+            if not ok:
+                return Response(WRONG_LOGIN, status=status.HTTP_400_BAD_REQUEST)
+            AuthCounter.clear(attempts_key)
+            return _signed_in(user, d["deviceName"])
+
+
+class PasswordResetConfirmView(EmailAuthView):
+    """POST /api/v1/auth/password/reset/confirm/ — the emailed code and a new password. Sets it,
+    signs out every other device (a reset may mean someone else had the old password), and signs
+    this device in. Also how an account made with Apple, Google or a code gets a password."""
+
+    def post(self, request):
+        s = PasswordResetSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        with transaction.atomic():
+            _one_at_a_time(d["email"])
+            user = find_parent(d["email"], lock=True)
+            if user is None or not user.is_active:
+                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
+            row = _use_code(d["email"], d["code"], EmailSignInCode.Purpose.RESET)
+            if row is None:
+                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
+            row.use()
+            user.set_password(d["password"])
+            user.save(update_fields=["password"])
+            AuthToken.objects.filter(user=user).delete()
+            EmailSignInCode.retire_all(row.email)
+            AuthCounter.clear(_password_failures_key(row.email))
+            return _signed_in(user, d["deviceName"])
 
 
 class SignOutView(APIView):
@@ -103,106 +352,6 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(account_payload(request.user))
-
-
-# --- Email sign-in code and link (plan step 11) -------------------------------------------
-
-MAX_CODES_PER_EMAIL_PER_HOUR = 5
-CODE_REFUSED = {"detail": "That code isn't right or has expired. Ask for a new one.", "code": "invalid_code"}
-
-
-class EmailCodeStartView(APIView):
-    """POST /api/v1/auth/email/start/ — emails a 6-digit code and a sign-in link.
-
-    Answers the same whether or not the email has an account, so it can't be used to find out
-    who has one. Verifying the code signs in, or creates the account if there isn't one.
-    """
-
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        s = EmailCodeStartSerializer(data=request.data)
-        s.is_valid(raise_exception=True)
-        d = s.validated_data
-        recent = EmailSignInCode.objects.filter(
-            email=d["email"], created__gte=timezone.now() - timedelta(hours=1)).count()
-        if recent >= MAX_CODES_PER_EMAIL_PER_HOUR:
-            return Response({"detail": "Too many codes asked for. Try again in an hour.", "code": "too_many_codes"},
-                            status=status.HTTP_429_TOO_MANY_REQUESTS)
-        user = find_parent(d["email"])
-        if user is not None and not user.is_active:
-            # Act as if sent, but send nothing to a closed account.
-            return Response({"sent": True, "expiresInMinutes": EmailSignInCode.LIFETIME_MINUTES})
-        _, code, link = EmailSignInCode.issue(d["email"], d["country"], d["marketingOptOut"], d["deviceName"])
-        send_sign_in_email(d["email"], code, link)
-        return Response({"sent": True, "expiresInMinutes": EmailSignInCode.LIFETIME_MINUTES})
-
-
-def finish_email_sign_in(row: EmailSignInCode):
-    """Uses up the code row and signs in (or creates) the parent. Returns the response."""
-    row.used_at = timezone.now()
-    row.save(update_fields=["used_at"])
-    user = find_parent(row.email)
-    created = False
-    if user is None:
-        try:
-            with transaction.atomic():
-                user = create_parent(row.email, None, row.country, row.marketing_opt_out)
-            created = True
-        except IntegrityError:
-            user = find_parent(row.email)
-    if not user.is_active:
-        return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
-    _, key = AuthToken.issue(user, row.device_name)
-    return Response({"token": key, "account": account_payload(user), "created": created},
-                    status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
-
-
-class EmailCodeVerifyView(APIView):
-    """POST /api/v1/auth/email/verify/ — email + 6-digit code. Five wrong tries retire the code."""
-
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        s = EmailCodeVerifySerializer(data=request.data)
-        s.is_valid(raise_exception=True)
-        d = s.validated_data
-        with transaction.atomic():
-            row = (EmailSignInCode.objects.select_for_update()
-                   .filter(email=d["email"], used_at__isnull=True).order_by("-created").first())
-            if row is None or not row.usable:
-                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
-            if not row.code_matches(d["code"]):
-                row.wrong_guesses += 1
-                row.save(update_fields=["wrong_guesses"])
-                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
-            return finish_email_sign_in(row)
-
-
-class EmailLinkVerifyView(APIView):
-    """POST /api/v1/auth/email/link/ — the token from the emailed link, sent by the app when the
-    link opens it. Works once and within the same 15 minutes as the code (they're one sign-in)."""
-
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
-
-    def post(self, request):
-        s = EmailLinkVerifySerializer(data=request.data)
-        s.is_valid(raise_exception=True)
-        with transaction.atomic():
-            found = EmailSignInCode.find_by_link(s.validated_data["token"])
-            row = EmailSignInCode.objects.select_for_update().filter(pk=found.pk).first() if found else None
-            if row is None or not row.usable:
-                return Response(CODE_REFUSED, status=status.HTTP_400_BAD_REQUEST)
-            return finish_email_sign_in(row)
 
 
 # --- Apple in-app purchases ---------------------------------------------------------------
@@ -400,6 +549,8 @@ NO_GOOGLE_EMAIL = {"detail": "Your Google account didn't share a verified email.
                    "code": "no_email"}
 NO_EMAIL = {"detail": "Your Apple ID didn't share an email address. Use email sign-in instead.", "code": "no_email"}
 ACCOUNT_CLOSED = {"detail": "This account is closed.", "code": "account_closed"}
+EMAIL_RESERVED = {"detail": "This email can't be used for a Beemoo account. Try a different one.",
+                  "code": "email_reserved"}
 
 
 def finish_identity_sign_in(provider, who, d):
@@ -416,14 +567,19 @@ def finish_identity_sign_in(provider, who, d):
         else:
             if not who.email or not who.email_verified:
                 return Response(NO_EMAIL, status=status.HTTP_400_BAD_REQUEST)
-            user = find_parent(who.email)
+            email = normalize_email(who.email)
+            if not valid_email(email):
+                return Response(NO_EMAIL, status=status.HTTP_400_BAD_REQUEST)
+            user = find_parent(email)
             if user is None:
                 try:
                     with transaction.atomic():
-                        user = create_parent(who.email, None, d["country"], d["marketingOptOut"])
+                        user = create_parent(email, None, d["country"], d["marketingOptOut"])
                     created = True
                 except IntegrityError:
-                    user = find_parent(who.email)
+                    user = find_parent(email)
+                    if user is None:   # the email is a staff login's username: not for the app
+                        return Response(EMAIL_RESERVED, status=status.HTTP_400_BAD_REQUEST)
             try:
                 with transaction.atomic():
                     SignInIdentity.objects.create(user=user, provider=provider, subject=who.subject,
@@ -469,8 +625,18 @@ class DeleteAccountView(APIView):
                 # the token can no longer be used; logged so it can be retried by hand.
                 logger.warning("Couldn't revoke Sign in with Apple for user %s", user.pk)
         with transaction.atomic():
-            if user.email:
-                EmailSignInCode.objects.filter(email__iexact=user.email).delete()
+            # The email's turn, then the account row, then its codes: the same order as sign-in.
+            _one_at_a_time(user.username)
+            user = User.objects.select_for_update().filter(pk=user.pk).first()
+            if user is None or not AuthToken.objects.filter(pk=token.pk).exists():
+                # Deleted by another request a moment ago, or this sign-in was ended meanwhile
+                # (a password reset): nothing left for this request to do.
+                return Response(status=status.HTTP_204_NO_CONTENT) if user is None else Response(
+                    {"detail": "Sign in again to delete your account.", "code": "reauthentication_required"},
+                    status=status.HTTP_403_FORBIDDEN)
+            for email in {user.username, user.email.strip().lower()} - {""}:
+                EmailSignInCode.objects.filter(email__iexact=email).delete()
+                AuthCounter.objects.filter(key__in=[_emails_key(email), _password_failures_key(email)]).delete()
             # Children, progress, attempts, tokens, profile, identities and the links to
             # subscriptions. The subscription records stay, no longer tied to this account.
             user.delete()

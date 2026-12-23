@@ -29,6 +29,9 @@ final class AppSync {
         case createAccount
     }
     private(set) var accountCheck: AccountCheck?
+    /// Purchases made on this phone before there was an account to record them under; sent to the
+    /// account right after signing in (with whatever StoreKit lists then).
+    private var purchaseProofs: Set<String> = []
     /// This phone's signed StoreKit transactions; replaced in tests.
     @ObservationIgnored private let signedTransactions: () -> [String]
     @ObservationIgnored private var uploading = false
@@ -192,13 +195,28 @@ final class AppSync {
     /// child first, in the same moment, so the home screen never flashes in between).
     /// `onlyIfServerAnswers`: when the server can't be reached, leave things as they are (used when
     /// the app comes back to the front; a child isn't locked out by a server outage).
-    func runAccountCheck(onlyIfServerAnswers: Bool = false, beforeShowing: () -> Void = {}) async {
-        guard !session.isSignedIn, await Self.hasSubscription() else {
+    /// `justPurchased`: Apple's signed proof of a purchase made a moment ago. That alone means an
+    /// account is needed: StoreKit isn't asked again, because its list of what this Apple ID owns
+    /// can come back empty right after a purchase (that skipped the account screens).
+    func runAccountCheck(onlyIfServerAnswers: Bool = false, justPurchased: String? = nil,
+                         beforeShowing: () -> Void = {}) async {
+        if session.isSignedIn {
             accountCheck = nil
             return
         }
+        let proof: String?
+        if let justPurchased {
+            purchaseProofs.insert(justPurchased)   // linked to the account once there is one
+            proof = justPurchased
+        } else {
+            guard await Self.hasSubscription() else {
+                accountCheck = nil
+                return
+            }
+            proof = signedTransactions().first
+        }
         let check: AccountCheck
-        if let api = apiClient, let signed = signedTransactions().first {
+        if let api = apiClient, let signed = proof {
             switch await session.subscriptionAccount(baseURL: api.baseURL, signedTransaction: signed) {
             case .account(let email): check = .pointer(maskedEmail: email)
             case .noAccount: check = .createAccount
@@ -208,6 +226,11 @@ final class AppSync {
             }
         } else {
             check = .createAccount
+        }
+        // Signed in on another screen while the server was asked: no account screens now.
+        if session.isSignedIn {
+            accountCheck = nil
+            return
         }
         beforeShowing()
         accountCheck = check
@@ -221,9 +244,15 @@ final class AppSync {
     func afterAccountSignIn() async -> Bool {
         guard let api = apiClient, let profiles, let progress else { return false }
         status = "Signed in as \(session.email ?? "account")"
+        // The account check (if showing) stays up until the account's child is known, so setup
+        // can't start, or the account be switched, while the child is still on its way.
+        let signedInWith = session.token
+        let children = await service.savedChildren(baseURL: api.baseURL)
+        // Signed out or into another account meanwhile: this answer belongs to the old sign-in.
+        guard session.token == signedInWith, session.isSignedIn else { return false }
         accountCheck = nil
         var restored = false
-        if let child = await service.savedChildren(baseURL: api.baseURL)?.first {
+        if let child = children?.first {
             let sameChild = profiles.profile.map { $0.id.uuidString.caseInsensitiveCompare(child.clientId ?? "") == .orderedSame } ?? false
             if !sameChild {
                 // The account's child replaces the phone's (plan doc, rule 6). No merge: the
@@ -237,8 +266,12 @@ final class AppSync {
             }
         }
         // An account with no child yet gets this phone's child (the upload below).
-        for signed in PurchaseService.current?.currentSignedTransactions ?? [] {
-            noteSubscription(await session.recordApplePurchase(baseURL: api.baseURL, signedTransaction: signed))
+        let proofs = purchaseProofs.union(PurchaseService.current?.currentSignedTransactions ?? [])
+        for signed in proofs.sorted() {
+            let result = await session.recordApplePurchase(baseURL: api.baseURL, signedTransaction: signed)
+            noteSubscription(result)
+            // Kept for another try (the next sign-in) unless the server has it now.
+            if case .recorded = result { purchaseProofs.remove(signed) }
         }
         // Attempts already sent belong to the same child on the server, but the new account may not
         // have them yet: send everything again (the server ignores duplicates).

@@ -207,9 +207,6 @@ if os.environ.get('DJANGO_CACHE') == 'database':
 # Sender for sign-in emails. beemoo.com is verified in SendGrid, so it may send as this address;
 # replies go to the support@beemoo.com mailbox in Google Workspace.
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Beemoo <support@beemoo.com>')
-# Where the "Sign in to Beemoo" button in the email points; the app will open it as a
-# Universal Link once beemoo.com is set up for that.
-BEEMOO_SIGNIN_LINK_BASE = os.environ.get('BEEMOO_SIGNIN_LINK_BASE', 'https://beemoo.com/app/sign-in')
 
 # Apple (App Store) settings, used to check signed purchases and App Store server notifications.
 APPLE_BUNDLE_ID = os.environ.get('APPLE_BUNDLE_ID', 'beemoo.BeemooArticulation')

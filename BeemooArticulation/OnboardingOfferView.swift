@@ -145,6 +145,7 @@ struct OnboardingOfferView: View {
                         .frame(width: BM.hitTarget, height: BM.hitTarget)
                 }
                 .accessibilityLabel("Close")
+                .disabled(busy)
 
                 VStack(spacing: -6) {
                     Text("Speech practice")
@@ -161,22 +162,25 @@ struct OnboardingOfferView: View {
             .padding(.top, topInset + 8)
             .padding(.leading, 14)
 
-            // Log In (top right).
-            HStack {
-                Spacer()
-                Button { onLogIn?() } label: {
-                    Text("Log In")
-                        .font(.nunito(17, weight: .extraBold))
-                        .foregroundStyle(Color.bmBlueDark)
-                        .padding(.horizontal, 16)
-                        .frame(height: 38)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bmBlueDark, lineWidth: 2))
-                        .frame(minHeight: BM.hitTarget)
+            // Log In (top right). Not shown when nil (already signed in).
+            if let onLogIn {
+                HStack {
+                    Spacer()
+                    Button { onLogIn() } label: {
+                        Text("Log In")
+                            .font(.nunito(17, weight: .extraBold))
+                            .foregroundStyle(Color.bmBlueDark)
+                            .padding(.horizontal, 16)
+                            .frame(height: 38)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bmBlueDark, lineWidth: 2))
+                            .frame(minHeight: BM.hitTarget)
+                    }
+                    .disabled(busy)
                 }
+                .padding(.top, topInset + 8)
+                .padding(.trailing, 18)
             }
-            .padding(.top, topInset + 8)
-            .padding(.trailing, 18)
         }
         .frame(height: total)
         .overlay(alignment: .bottomTrailing) {
@@ -246,12 +250,13 @@ struct OnboardingOfferView: View {
             // Signed in to a Beemoo account: tag the purchase with it (see PurchaseService).
             let tag = await sync?.purchaseTag()
             let outcome = await purchases.purchase(productID, appAccountToken: tag)
-            busy = false
             switch outcome {
+            // Stays busy: the account screens (or home) take over from here, and Close or Basic
+            // mustn't skip them meanwhile.
             case .purchased(let signed): onSubscribed(signed)
-            case .cancelled: break
-            case .pending: message = "Waiting for approval. Premium opens once it's approved."
-            case .failed(let why): message = "Couldn't start the subscription. \(why)"
+            case .cancelled: busy = false
+            case .pending: busy = false; message = "Waiting for approval. Premium opens once it's approved."
+            case .failed(let why): busy = false; message = "Couldn't start the subscription. \(why)"
             }
         }
     }
@@ -289,6 +294,7 @@ struct OnboardingOfferView: View {
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.bmBlue.opacity(0.6), lineWidth: 2))
         }
         .buttonStyle(.plain)
+        .disabled(busy)
     }
 
     // MARK: - Footer
@@ -337,6 +343,6 @@ private struct OfferHeaderShape: Shape {
 }
 
 #Preview {
-    OnboardingOfferView(onSubscribed: { _ in }, onRestored: {}, onBasic: {}, onClose: {})
+    OnboardingOfferView(onSubscribed: { _ in }, onRestored: {}, onBasic: {}, onClose: {}, onLogIn: {})
         .environment(PurchaseService())
 }

@@ -70,25 +70,49 @@ class AuthToken(models.Model):
 
 
 class EmailSignInCode(models.Model):
-    """A one-time sign-in sent by email: a 6-digit code (works on any device) and a link.
+    """A one-time 6-digit code sent by email, for one purpose:
 
-    Asking for a code works the same whether or not the email has an account; verifying it
-    signs the parent in, or creates the account if there wasn't one. Only hashes are stored.
+    - log in: signs in to an existing account (sent only if the account exists);
+    - sign up: confirms the email of a new password account, which is created only when the
+      code is entered (the chosen password waits here, already hashed). The code works only
+      together with the sign-up's own id, which went back to the phone that started it, so a
+      sign-up someone else started for the same email can't hand the parent their password;
+    - reset: lets the parent choose a new password.
+
+    A code starts working only once its email has gone out (`sent_at`); until then, and if the
+    send fails, the code the parent already has keeps working. Only hashes are stored. Asking for
+    a code always gets the same answer, whether or not the email has an account (views.py).
     """
 
     LIFETIME_MINUTES = 15
     MAX_WRONG_GUESSES = 5
+    KEEP_OLD_ROWS = timedelta(days=1)
+
+    class Purpose(models.TextChoices):
+        LOG_IN = "login", "Log in"
+        SIGN_UP = "signup", "Sign up"
+        RESET = "reset", "Reset password"
 
     email = models.EmailField(max_length=150, db_index=True)
+    # Database defaults too, so the server version still running during a deploy can add rows.
+    purpose = models.CharField(max_length=8, choices=Purpose.choices, default=Purpose.LOG_IN,
+                               db_default=Purpose.LOG_IN)
     code_hash = models.CharField(max_length=64)
     salt = models.CharField(max_length=32)
-    link_hash = models.CharField(max_length=64, unique=True)
-    # Choices from the sign-up screen, used only if this creates a new account.
+    # No longer used (sign-in links are gone); kept one release so the previous server version
+    # keeps working while a deploy swaps it out. Remove in the next migration.
+    link_hash = models.CharField(max_length=64, blank=True, default="", db_default="")
+    # Sign up only: hash of the id given to the phone that started the sign-up.
+    signup_hash = models.CharField(max_length=64, blank=True, default="", db_default="")
+    # Sign up only: the chosen password, hashed by Django (never the password itself).
+    password_hash = models.CharField(max_length=256, blank=True, default="", db_default="")
+    # Sign up only: choices from the sign-up screen.
     country = models.CharField(max_length=2, blank=True)
     marketing_opt_out = models.BooleanField(default=False)
     device_name = models.CharField(max_length=64, blank=True)
     created = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField()
+    sent_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
     used_at = models.DateTimeField(null=True, blank=True)
     wrong_guesses = models.PositiveSmallIntegerField(default=0)
 
@@ -99,37 +123,115 @@ class EmailSignInCode(models.Model):
     def _hash(salt: str, value: str) -> str:
         return hashlib.sha256(f"{salt}:{value}".encode()).hexdigest()
 
+    @staticmethod
+    def hash_signup_id(signup_id: str) -> str:
+        return hashlib.sha256(signup_id.encode()).hexdigest()
+
     @classmethod
-    def issue(cls, email, country="", marketing_opt_out=False, device_name=""):
-        """Creates a code for `email`, retiring any earlier unused ones.
-        Returns (row, the 6-digit code, the link token) — the last two go only into the email."""
-        now = timezone.now()
-        cls.objects.filter(email=email, used_at__isnull=True).update(used_at=now)
+    def issue(cls, email, purpose, signup_id="", password_hash="", country="", marketing_opt_out=False,
+              device_name=""):
+        """Creates a code for `email`, not yet working. Returns (row, the 6-digit code); the code
+        goes only into the email. Call `mark_sent()` once the email has gone out."""
+        cls.objects.filter(expires_at__lt=timezone.now() - cls.KEEP_OLD_ROWS).delete()
         code = f"{secrets.randbelow(10**6):06d}"
-        link = secrets.token_urlsafe(32)
         salt = secrets.token_hex(16)
         row = cls.objects.create(
-            email=email, code_hash=cls._hash(salt, code), salt=salt,
-            link_hash=hashlib.sha256(link.encode()).hexdigest(),
-            country=country, marketing_opt_out=marketing_opt_out, device_name=device_name[:64],
-            expires_at=now + timedelta(minutes=cls.LIFETIME_MINUTES),
+            email=email, purpose=purpose, code_hash=cls._hash(salt, code), salt=salt,
+            signup_hash=cls.hash_signup_id(signup_id) if signup_id else "",
+            password_hash=password_hash, country=country, marketing_opt_out=marketing_opt_out,
+            device_name=device_name[:64],
+            expires_at=timezone.now() + timedelta(minutes=cls.LIFETIME_MINUTES),
         )
-        return row, code, link
+        return row, code
+
+    def mark_sent(self):
+        """The email went out: this code starts working. A log-in or reset code replaces older
+        codes of the same purpose (only older ones, so two sends at once can't cancel each
+        other). Sign-up codes don't replace each other: each belongs to its own sign-up. Both
+        steps happen together or not at all. If the row is gone meanwhile (the account was
+        deleted while the email was sending), there's nothing to do."""
+        from django.db import transaction
+        with transaction.atomic():
+            now = timezone.now()
+            if not EmailSignInCode.objects.filter(pk=self.pk, used_at__isnull=True).update(sent_at=now):
+                return
+            self.sent_at = now
+            if self.purpose != self.Purpose.SIGN_UP:
+                older = (models.Q(created__lt=self.created) | models.Q(created=self.created, pk__lt=self.pk))
+                (EmailSignInCode.objects.filter(older, email=self.email, purpose=self.purpose,
+                                                used_at__isnull=True)
+                 .update(used_at=now, password_hash=""))
+
+    @classmethod
+    def retire_all(cls, email):
+        """After a password reset: no other code for this email works any more."""
+        cls.objects.filter(email=email, used_at__isnull=True).update(used_at=timezone.now(), password_hash="")
+
+    def use(self):
+        self.used_at = timezone.now()
+        self.password_hash = ""
+        self.save(update_fields=["used_at", "password_hash"])
+
+    def wrong_guess(self):
+        """Counts a wrong guess; the last allowed one also forgets the waiting password."""
+        self.wrong_guesses += 1
+        if self.wrong_guesses >= self.MAX_WRONG_GUESSES:
+            self.password_hash = ""
+        self.save(update_fields=["wrong_guesses", "password_hash"])
 
     @property
     def usable(self) -> bool:
-        return (self.used_at is None and self.expires_at > timezone.now()
+        return (self.sent_at is not None and self.used_at is None and self.expires_at > timezone.now()
                 and self.wrong_guesses < self.MAX_WRONG_GUESSES)
 
     def code_matches(self, code: str) -> bool:
         return secrets.compare_digest(self.code_hash, self._hash(self.salt, code))
 
-    @classmethod
-    def find_by_link(cls, link: str):
-        return cls.objects.filter(link_hash=hashlib.sha256(link.encode()).hexdigest()).first()
-
     def __str__(self):
         return f"{self.email} ({'used' if self.used_at else 'open'})"
+
+
+class AuthCounter(models.Model):
+    """Counts for sign-in limits (emails per address, wrong passwords per email). In the database
+    rather than the cache: each count keeps the window it started with, and two requests at once
+    can't lose a count (see `bump`)."""
+
+    key = models.CharField(max_length=100, primary_key=True)   # a kind and a hash, never a raw email
+    count = models.PositiveIntegerField(default=0)
+    window_ends = models.DateTimeField(db_index=True)
+
+    @classmethod
+    def bump(cls, key: str, window_seconds: int) -> int:
+        """Adds one and returns the new count; starts a new window if the last one is over. One
+        statement, so it's safe with requests at the same moment (PostgreSQL)."""
+        from django.db import connection
+        now = timezone.now()
+        ends = now + timedelta(seconds=window_seconds)
+        table = connection.ops.quote_name(cls._meta.db_table)
+        with connection.cursor() as c:
+            c.execute(
+                f"INSERT INTO {table} (key, count, window_ends) VALUES (%s, 1, %s) "
+                f"ON CONFLICT (key) DO UPDATE SET "
+                f"count = CASE WHEN {table}.window_ends <= %s THEN 1 ELSE {table}.count + 1 END, "
+                f"window_ends = CASE WHEN {table}.window_ends <= %s THEN EXCLUDED.window_ends "
+                f"ELSE {table}.window_ends END "
+                f"RETURNING count", [key, ends, now, now])
+            count = c.fetchone()[0]
+        if count == 1:   # a new window: a good moment to drop finished ones
+            cls.objects.filter(window_ends__lt=now - timedelta(days=1)).delete()
+        return count
+
+    @classmethod
+    def current(cls, key: str) -> int:
+        row = cls.objects.filter(key=key, window_ends__gt=timezone.now()).first()
+        return row.count if row else 0
+
+    @classmethod
+    def clear(cls, key: str):
+        cls.objects.filter(key=key).delete()
+
+    def __str__(self):
+        return f"{self.key}: {self.count}"
 
 
 class AppleSubscription(models.Model):

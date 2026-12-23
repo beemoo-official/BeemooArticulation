@@ -80,10 +80,12 @@ final class SyncService {
     /// The children the server has for this signed-in device, or nil if it couldn't be asked.
     func savedChildren(baseURL: URL) async -> [SyncPayload.ServerChild]? {
         guard session.isSignedIn else { return nil }
+        let askedWith = session.token
         let request = session.authorizedRequest(baseURL.appendingPathComponent("api/v1/children/"))
         guard let (data, response) = try? await urlSession.data(for: request) else { return nil }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status == 401 { session.forget(); return nil }
+        // Only forget the sign-in this was asked with (not one made meanwhile).
+        if status == 401 { if session.token == askedWith { session.forget() }; return nil }
         guard status == 200 else { return nil }
         return try? JSONDecoder().decode([SyncPayload.ServerChild].self, from: data)
     }

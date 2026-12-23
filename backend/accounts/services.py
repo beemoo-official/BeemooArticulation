@@ -3,12 +3,32 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 
 from .models import ParentProfile
+from .serializers import normalize_email
 
 User = get_user_model()
 
 
-def find_parent(email: str):
-    return User.objects.filter(username__iexact=email).first() or User.objects.filter(email__iexact=email).first()
+def parents():
+    """Accounts the app may sign in to. Staff and admin users are never parents."""
+    return User.objects.filter(is_staff=False, is_superuser=False)
+
+
+def find_parent(email: str, lock: bool = False):
+    """The parent account for `email` (already trimmed and lowercased), if any.
+
+    An exact match on the username, which every parent account has set to its lowercased email
+    (create_parent). Exact rather than case-insensitive in the database: some different addresses
+    count as equal under Unicode case-folding, and a code must never go to an address other than
+    the account's own. `lock`: lock the account's row (inside a transaction). Lock the account
+    before any of its codes, everywhere, so two requests can't wait on each other.
+    """
+    rows = parents().filter(username=email)
+    if lock:
+        rows = rows.select_for_update()
+    user = rows.first()
+    if user is not None and normalize_email(user.email) != email:
+        return None   # username and email disagree (only possible by hand in the admin): no match
+    return user
 
 
 @transaction.atomic
